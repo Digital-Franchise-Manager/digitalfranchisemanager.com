@@ -1,0 +1,9 @@
+// Navigation only: not an API authorization boundary.
+export const paths = {
+  login: '/auth/login', register: '/auth/register', recovery: '/auth/recovery',
+  verify: '/auth/verify', mfa: '/auth/mfa', change: '/auth/change-password', account: '/auth/account',
+} as const;
+export function go(path: (typeof paths)[keyof typeof paths]) {
+  window.location.replace(path);
+}
+export const callbackUrl = (path: typeof paths.verify | typeof paths.recovery) => new URL(path, window.location.origin).href;
