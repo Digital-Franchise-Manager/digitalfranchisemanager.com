@@ -1,0 +1,110 @@
+name: DFM authentication build and Pages deployment
+
+on:
+  push:
+    branches: [feature/direct-pages-deployment, main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publish validated main to production (requires configured production environment)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dfm-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-lockfile:
+    # One-time bootstrap on the explicitly approved feature branch.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/direct-pages-deployment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.lock.outputs.revision }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Resolve and commit only the approved lockfile
+        id: lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend/user/credentials
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            git diff --exit-code -- package.json
+            git add -- package-lock.json
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build(auth): lock deployment dependencies'
+            git push origin HEAD:refs/heads/feature/direct-pages-deployment
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: [generate-lockfile]
+    if: always() && (needs.generate-lockfile.result == 'success' || needs.generate-lockfile.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend/user/credentials
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.generate-lockfile.outputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - name: Check output
+        run: test -s dist/index.html
+
+  deploy:
+    needs: [validate]
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        working-directory: backend/user/credentials
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check production configuration and release gate
+        env:
+          AUTH_RELEASE_APPROVED: ${{ vars.AUTH_RELEASE_APPROVED }}
+        run: |
+          test "$AUTH_RELEASE_APPROVED" = true
+          node --input-type=module -e 'const u=new URL(process.env.VITE_SUPABASE_URL);if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash||!process.env.VITE_SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_"))process.exit(1)'
+          test -f security/profile_completion.sql
+      - run: npm ci
+      - run: npm run build
+      - name: Direct upload to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=main
