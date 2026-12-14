@@ -150,8 +150,10 @@ jobs:
   preview:
     name: Cloudflare preview and Supabase connectivity
     needs: [validate]
+    # The lockfile job is intentionally skipped on PRs. Override the implicit
+    # success() dependency-chain check, but still require validation success.
     # Never expose deployment credentials to forked or unrelated PRs.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/direct-pages-deployment' && github.base_ref == 'main' && needs.validate.result == 'success'
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/direct-pages-deployment' && github.base_ref == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: preview
