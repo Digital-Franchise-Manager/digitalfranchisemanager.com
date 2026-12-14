@@ -41,23 +41,62 @@ export async function verifyEmailCode(email: string, token: string) {
   await verifiedUser();
   await signOut();
 }
+// Recovery permission is limited to this page lifetime and the verified user.
+let recoveryUserId: string | null = null;
 // Explicit exchange only on the approved callback routes; no redirect URL is trusted.
 export async function exchangeCallback(kind: 'signup' | 'recovery') {
+  recoveryUserId = null;
   const url = new URL(window.location.href);
   const code = url.searchParams.get('code');
   const flowId = url.searchParams.get('sb_flow_id') || undefined;
   const failed = url.searchParams.has('error') || new URLSearchParams(url.hash.slice(1)).has('error');
   if (code || failed) window.history.replaceState(null, '', url.pathname);
   if (failed || !code) throw new Error('This link is invalid or expired. Request a new link and open it in the same browser.');
-  const { data, error } = await auth().exchangeCodeForSession(code, flowId ? { flowId } : undefined);
-  if (error || !data.session) throw new Error('This link is invalid or expired. Request a new link and open it in the same browser.');
-  const recovery = ['recovery', 'PASSWORD_RECOVERY'].includes(String(data.redirectType));
-  if (recovery !== (kind === 'recovery')) {
-    await signOut();
-    throw new Error('This link is not valid for this action.');
+  const client = auth();
+  // The public SDK response contains user/session, not redirectType.
+  // Capture the documented event for the exact session returned by PKCE.
+  // The listener must be synchronous; never call Auth methods from it.
+  const events = new Map<string, 'SIGNED_IN' | 'PASSWORD_RECOVERY'>();
+  let notify: (() => void) | undefined;
+  const { data: { subscription } } = client.onAuthStateChange((event, session) => {
+    if (session && (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY')) {
+      // Prefer the more specific recovery event if both are observed.
+      if (events.get(session.access_token) !== 'PASSWORD_RECOVERY') events.set(session.access_token, event);
+      notify?.();
+    }
+  });
+  try {
+    const { data, error } = await client.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
+    if (error || !data.session) throw new Error('This link is invalid or expired. Request a new link and open it in the same browser.');
+    const token = data.session.access_token;
+    // Some SDK versions defer notifications until after the exchange returns.
+    if (!events.has(token)) await new Promise<void>(resolve => {
+      const timer = window.setTimeout(() => { notify = undefined; resolve(); }, 5000);
+      notify = () => {
+        if (events.has(token)) {
+          window.clearTimeout(timer);
+          notify = undefined;
+          resolve();
+        }
+      };
+      notify();
+    });
+    const expected = kind === 'recovery' ? 'PASSWORD_RECOVERY' : 'SIGNED_IN';
+    if (events.get(token) !== expected) {
+      await signOut();
+      throw new Error('This link is not valid for this action. Request a new link.');
+    }
+    const user = await verifiedUser();
+    if (user.id !== data.session.user.id) {
+      await signOut();
+      throw new Error('The authentication session changed. Please start again.');
+    }
+    if (kind === 'signup') await signOut();
+    else recoveryUserId = user.id;
+  } finally {
+    subscription.unsubscribe();
+    events.clear();
   }
-  await verifiedUser();
-  if (kind === 'signup') await signOut();
 }
 export async function listFactors() {
   await verifiedUser();
@@ -88,7 +127,10 @@ async function updatePassword(password: string, confirmation: string) {
   if (error) throw new Error('Password could not be changed. Check your password requirements or request a fresh recovery link.');
 }
 export async function resetPassword(password: string, confirmation: string) {
+  const user = await verifiedUser();
+  if (!recoveryUserId || user.id !== recoveryUserId) throw new Error('Open a valid password recovery link before resetting your password.');
   await updatePassword(password, confirmation);
+  recoveryUserId = null;
   await signOut();
 }
 export async function reauthenticate(currentPassword: string) {
