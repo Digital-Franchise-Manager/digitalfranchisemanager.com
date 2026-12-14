@@ -36,10 +36,10 @@ export function MfaVerification() {
     const state = await getAuthState();
     if (state === 'mfa') setMode('challenge');
     else if (state === 'ready' && new URLSearchParams(window.location.search).get('enrol') === '1') setMode('setup');
-    else go(state === 'ready' ? paths.account : paths.login);
+    else go(state === 'ready' ? paths.account : state === 'profile' ? paths.profile : paths.login);
   }); }, []);
   return <AuthLayout title={mode === 'setup' ? 'Set up MFA' : 'MFA verification'} subtitle="Protect your account with an authenticator app.">
-    {mode === 'challenge' && <MfaChallenge onVerified={() => go(paths.account)} />}
+    {mode === 'challenge' && <MfaChallenge onVerified={async () => { const state = await getAuthState(); go(state === 'profile' ? paths.profile : state === 'ready' ? paths.account : paths.login); }} />}
     {mode === 'setup' && !enrolment && <button disabled={task.busy} onClick={() => task.run(async () => setEnrolment(await enrolMfa()))}>Set up authenticator</button>}
     {enrolment && <form onSubmit={e => task.submit(e, async () => {
       await verifyMfa(enrolment.id, code); setEnrolment(null); setCode(''); go(paths.account);
