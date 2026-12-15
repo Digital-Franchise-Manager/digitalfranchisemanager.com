@@ -27,7 +27,7 @@ export function coloursComplete(f:Franchise|null):boolean {
 }
 export function nextFranchiseStep(f:Franchise|null) {
   if(f?.launched_at)return paths.dashboard;
-  if(!identityComplete(f))return paths.identity;
+  if(!f||!identityComplete(f))return paths.identity;
   if(!coloursComplete(f))return paths.colours;
   if(!f.approved_logo_id)return paths.logo;
   if(!f.home_ground_selected)return paths.homeGround;

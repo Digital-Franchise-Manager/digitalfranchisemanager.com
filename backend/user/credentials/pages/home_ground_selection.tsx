@@ -9,7 +9,7 @@ export function GroundPreview({option,primary,secondary}:{option:GroundOption;pr
  const id=useId().replace(/[^a-zA-Z0-9_-]/g,'');const p=validHex(primary)?primary:'#142B55',s=validHex(secondary)?secondary:'#E51B35';
  const scene=option.scene;
  const tree=(x:number,y:number,i:number)=><g key={i}><ellipse cx={x+4} cy={y+8} rx="9" ry="4" fill="#1a3025" opacity=".25"/><path d={`M${x} ${y-3}v13`} stroke="#6c5337" strokeWidth="3"/><circle cx={x} cy={y-5} r="9" fill="#355b38"/><circle cx={x-3} cy={y-8} r="6" fill="#71904d"/></g>;
- const clubhouse=option.layout===0?[282,230]:option.layout===1?[63,146]:[284,122];
+ const clubhouse=option.layout===0?[220,250]:option.layout===1?[9,205]:[380,36];
  const clubhouseRot=option.layout===1?-90:0;
  return <svg className="ground-preview" viewBox="0 0 640 390" role="img" aria-label={groundLayouts[option.layout]+' starter football ground illustration'}>
  <defs><linearGradient id={id+'sky'} x2="0" y2="1"><stop stopColor="#86bcd5"/><stop offset="1" stopColor="#e3e2c7"/></linearGradient><linearGradient id={id+'grass'} x2="0" y2="1"><stop stopColor="#619452"/><stop offset="1" stopColor="#3f6f37"/></linearGradient><pattern id={id+'mow'} width="40" height="100" patternUnits="userSpaceOnUse"><rect width="20" height="100" fill="#ffffff" opacity=".055"/></pattern></defs>
