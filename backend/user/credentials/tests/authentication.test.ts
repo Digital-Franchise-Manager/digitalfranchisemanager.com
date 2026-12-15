@@ -40,3 +40,22 @@ test('profile metadata is type checked and preserves leading zeros', () => {
   assert.notEqual(profileError(profileFromMetadata({ first_name: 'Sam', last_name: 'Example', postcode: 800 })), '');
   assert.notEqual(profileError(profileFromMetadata({ given_name: 'Sam', family_name: 'Example' })), '');
 });
+
+import { identityError, coloursError, mobileNumber, logoStyles } from '../security/validation.ts';
+test('franchise abbreviation and names require valid values',()=>{
+  assert.equal(identityError({primary_name:'Campbelltown',secondary_name:'Ghost',abbreviation:'CBG'}),'');
+  assert.notEqual(identityError({primary_name:'',secondary_name:'Ghost',abbreviation:'CBG'}),'');
+  assert.notEqual(identityError({primary_name:'Sydney',secondary_name:'Ghost',abbreviation:'AB12'}),'');
+  assert.notEqual(identityError({primary_name:'Sydney',secondary_name:'Ghost',abbreviation:'ABCDE'}),'');
+});
+test('two different mandatory colours and optional colours',()=>{
+  assert.equal(coloursError({primary_colour:'#00FF00',secondary_colour:'#112233',tertiary_colour:null,accent_colour:null}),'');
+  assert.notEqual(coloursError({primary_colour:'#00ff00',secondary_colour:'#00FF00',tertiary_colour:null,accent_colour:null}),'');
+  assert.notEqual(coloursError({primary_colour:'#112233',secondary_colour:'#223344',tertiary_colour:'red',accent_colour:null}),'');
+});
+test('SMS numbers are normalized without making mobile mandatory',()=>{
+  assert.equal(mobileNumber('0412 345 678'),'+61412345678');
+  assert.equal(mobileNumber('+64 21 123 4567'),'+64211234567');
+  assert.equal(mobileNumber('123'),'');
+});
+test('only approved logo styles are exposed',()=>assert.deepEqual([...logoStyles],['modern-sporting','traditional-crest','minimalist']));

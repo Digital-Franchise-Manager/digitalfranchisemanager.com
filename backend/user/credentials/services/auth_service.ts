@@ -1,7 +1,7 @@
 import { auth } from './supabase_client';
 import { hasGoogleIdentity, hasEmailIdentity } from './profile_service';
 import { callbackUrl, paths } from '../security/auth_guard';
-import { emailValid, passwordError, registrationError, validCode, type Registration } from '../security/validation';
+import { emailValid, passwordError, registrationError, validCode, mobileNumber, type Registration } from '../security/validation';
 import { getAuthState, needsMfa, requireReady, requireCompletedProfile, signOut, verifiedUser } from './session_service';
 
 export async function register(input: Registration) {
@@ -99,22 +99,34 @@ export async function exchangeCallback(kind: 'signup' | 'recovery') {
     events.clear();
   }
 }
+export const smsMfaAvailable = String(import.meta.env.VITE_SMS_MFA_ENABLED || '') === 'true';
 export async function listFactors() {
   await verifiedUser();
   const { data, error } = await auth().mfa.listFactors();
-  if (error) throw new Error('Unable to load your authenticator.');
-  return data.totp.filter(factor => factor.status === 'verified');
+  if (error) throw new Error('Unable to load your security factors.');
+  return data.phone.filter(factor => factor.status === 'verified');
 }
-export async function verifyMfa(factorId: string, code: string) {
-  if (!validCode(code)) throw new Error('Enter a six-digit authenticator code.');
-  const { error } = await auth().mfa.challengeAndVerify({ factorId, code });
-  if (error) throw new Error('The authenticator code is invalid or expired.');
+export async function sendMfaCode(factorId: string) {
+  await verifiedUser();
+  const { data, error } = await auth().mfa.challenge({ factorId, channel: 'sms' });
+  if (error || !data?.id) throw new Error('Unable to send an SMS code. Try again later.');
+  return data.id;
 }
-export async function enrolMfa() {
+export async function verifyMfa(factorId: string, code: string, challengeId: string) {
+  if (!validCode(code) || !challengeId) throw new Error('Request and enter a six-digit SMS code.');
+  const { error } = await auth().mfa.verify({ factorId, challengeId, code });
+  if (error) throw new Error('The SMS code is invalid or expired.');
+}
+export async function enrolMfa(phone: string) {
   await requireReady();
-  const { data, error } = await auth().mfa.enroll({ factorType: 'totp', friendlyName: 'DFM authenticator' });
-  if (error) throw new Error('Unable to set up an authenticator.');
-  return { id: data.id, secret: data.totp.secret };
+  if (!smsMfaAvailable) throw new Error('SMS MFA is not enabled yet.');
+  const number = mobileNumber(phone);
+  if (!number) throw new Error('Enter a valid international mobile number.');
+  const existing = await listFactors();
+  if (existing.length) throw new Error('SMS MFA is already active.');
+  const { data, error } = await auth().mfa.enroll({ factorType: 'phone', phone: number, friendlyName: 'DFM mobile' });
+  if (error || !data?.id) throw new Error('Unable to register your mobile number.');
+  return { id: data.id };
 }
 export async function cancelEnrolment(id: string) {
   const { error } = await auth().mfa.unenroll({ factorId: id });

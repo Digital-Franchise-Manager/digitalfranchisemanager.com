@@ -2,6 +2,7 @@
 export const paths = {
   login: '/auth/login', register: '/auth/register', recovery: '/auth/recovery',
   verify: '/auth/verify', mfa: '/auth/mfa', change: '/auth/change-password', account: '/auth/account', google: '/auth/google/callback', profile: '/auth/complete-profile',
+  security: '/onboarding/security', identity: '/onboarding/franchise', colours: '/onboarding/colours', logo: '/onboarding/logo', review: '/onboarding/review', dashboard: '/franchise',
 } as const;
 export function go(path: (typeof paths)[keyof typeof paths]) {
   window.location.replace(path);
