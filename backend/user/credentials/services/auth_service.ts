@@ -1,4 +1,4 @@
-import { auth } from './supabase_client';
+import { auth } from '../../../../database/supabase/client';
 import { hasGoogleIdentity, hasEmailIdentity } from './profile_service';
 import { callbackUrl, paths } from '../security/auth_guard';
 import { emailValid, passwordError, registrationError, validCode, mobileNumber, type Registration } from '../security/validation';

@@ -349,12 +349,12 @@ jobs:
           set -euo pipefail
           test "$AUTH_RELEASE_APPROVED" = true
           test "$FRANCHISE_RELEASE_APPROVED" = true
-          test -f ../franchise/security/franchise_onboarding.sql
-          test -f ../franchise/security/franchise_security_optional.sql
-          test -f ../franchise/security/home_ground_selection.sql
-          test -f ../franchise/security/logo_design_engine.sql
-          test -f ../franchise/security/logo_storage.sql
-          test -f security/profile_completion.sql
+          test -f ../../../database/supabase/sql/franchise/franchise_onboarding.sql
+          test -f ../../../database/supabase/sql/franchise/franchise_security_optional.sql
+          test -f ../../../database/supabase/sql/franchise/home_ground_selection.sql
+          test -f ../../../database/supabase/sql/franchise/logo_design_engine.sql
+          test -f ../../../database/supabase/sql/franchise/logo_storage.sql
+          test -f ../../../database/supabase/sql/auth/profile_completion.sql
           node --input-type=module -e '
             const key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
             const u=new URL(process.env.VITE_SUPABASE_URL);

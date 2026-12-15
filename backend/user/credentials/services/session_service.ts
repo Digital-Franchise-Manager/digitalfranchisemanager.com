@@ -1,4 +1,4 @@
-import { auth } from './supabase_client';
+import { auth } from '../../../../database/supabase/client';
 import { hasEmailIdentity, hasGoogleIdentity, profileComplete, saveProfile } from './profile_service';
 import { profileError, profileFromMetadata } from '../security/validation';
 export type AuthState = 'signed-out' | 'unverified' | 'mfa' | 'profile' | 'ready';
