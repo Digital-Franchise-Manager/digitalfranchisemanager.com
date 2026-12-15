@@ -1,8 +1,8 @@
 import {useEffect,useId,useState} from 'react';
-import {AuthLayout,Feedback,useTask} from '../components/auth_layout';
+import {AuthLayout,Feedback,useTask} from '../../credentials/components/auth_layout';
 import {loadStep,type Franchise} from '../services/franchise_service';
 import {getHomeGround,selectHomeGround,validGroundName,groundLayouts,starterLevel,type GroundOption,type HomeGroundState} from '../services/home_ground_service';
-import {go,paths} from '../security/auth_guard';
+import {go,paths} from '../../credentials/security/auth_guard';
 import {validHex} from '../security/validation';
 
 export function GroundPreview({option,primary,secondary}:{option:GroundOption;primary:string;secondary:string}){

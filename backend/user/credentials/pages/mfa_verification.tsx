@@ -3,7 +3,7 @@ import { AuthLayout, Feedback, useTask } from '../components/auth_layout';
 import { cancelEnrolment, enrolMfa, listFactors, sendMfaCode, verifyMfa, smsMfaAvailable } from '../services/auth_service';
 import { getAuthState, signOut } from '../services/session_service';
 import { go, paths } from '../security/auth_guard';
-import { saveFranchise } from '../services/franchise_service';
+import { saveFranchise } from '../../franchise/services/franchise_service';
 
 export function MfaChallenge({ onVerified }: { onVerified: () => void | Promise<void> }) {
   const [factor, setFactor] = useState('');

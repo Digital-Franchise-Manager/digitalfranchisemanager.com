@@ -1,8 +1,8 @@
 import { useEffect,useState } from 'react';
-import { AuthLayout,Feedback,useTask } from '../components/auth_layout';
+import { AuthLayout,Feedback,useTask } from '../../credentials/components/auth_layout';
 import { loadStep,saveFranchise } from '../services/franchise_service';
 import { coloursError,validHex,type FranchiseColours } from '../security/validation';
-import { paths,go } from '../security/auth_guard';
+import { paths,go } from '../../credentials/security/auth_guard';
 const fields=[['primary_colour','Franchise Primary Colour'],['secondary_colour','Franchise Secondary Colour'],['tertiary_colour','Franchise Tertiary Colour'],['accent_colour','Franchise Accent Colour']] as const;
 export function FranchiseColoursPage(){
   const [name,setName]=useState('');const [ready,setReady]=useState(false);const [values,setValues]=useState<FranchiseColours>({primary_colour:'#142B55',secondary_colour:'#E51B35',tertiary_colour:null,accent_colour:null});const task=useTask();

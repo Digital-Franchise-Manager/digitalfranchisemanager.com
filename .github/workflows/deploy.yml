@@ -153,7 +153,7 @@ jobs:
     # The lockfile job is intentionally skipped on PRs. Override the implicit
     # success() dependency-chain check, but still require validation success.
     # Never expose deployment credentials to forked or unrelated PRs.
-    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/direct-pages-deployment' && github.base_ref == 'main' }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/franchise-designer' && github.base_ref == 'main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: preview
@@ -172,7 +172,7 @@ jobs:
         shell: bash
         working-directory: ${{ github.workspace }}
         env:
-          FETCH_REF: refs/heads/feature/direct-pages-deployment
+          FETCH_REF: refs/heads/feature/franchise-designer
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -243,7 +243,7 @@ jobs:
           [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
           deployment_log="$(mktemp)"
           trap 'rm -f "$deployment_log"' EXIT
-          NO_COLOR=1 npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision" 2>&1 | tee "$deployment_log"
+          (cd ../franchise && NO_COLOR=1 ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision") 2>&1 | tee "$deployment_log"
           # Accept exactly one unique deployment origin from the successful Wrangler output.
           mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
           test "${#origins[@]}" -eq 1
@@ -282,7 +282,7 @@ jobs:
             return 1
           }
           for origin in "$DEPLOYMENT_ORIGIN" "$alias_origin"; do
-            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/review /franchise; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/home-ground /onboarding/review /franchise; do
               verify_route "$origin" "$route"
             done
           done
@@ -349,8 +349,11 @@ jobs:
           set -euo pipefail
           test "$AUTH_RELEASE_APPROVED" = true
           test "$FRANCHISE_RELEASE_APPROVED" = true
-          test -f security/franchise_onboarding.sql
-          test -f security/logo_storage.sql
+          test -f ../franchise/security/franchise_onboarding.sql
+          test -f ../franchise/security/franchise_security_optional.sql
+          test -f ../franchise/security/home_ground_selection.sql
+          test -f ../franchise/security/logo_design_engine.sql
+          test -f ../franchise/security/logo_storage.sql
           test -f security/profile_completion.sql
           node --input-type=module -e '
             const key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -383,7 +386,7 @@ jobs:
           [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
           deployment_log="$(mktemp)"
           trap 'rm -f "$deployment_log"' EXIT
-          NO_COLOR=1 npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=main --commit-hash="$revision" 2>&1 | tee "$deployment_log"
+          (cd ../franchise && NO_COLOR=1 ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=main --commit-hash="$revision") 2>&1 | tee "$deployment_log"
           mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
           test "${#origins[@]}" -le 1
           if [[ "${#origins[@]}" -eq 1 ]]; then
@@ -419,7 +422,7 @@ jobs:
             return 1
           }
           for origin in "${origins[@]}"; do
-            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/review /franchise; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/home-ground /onboarding/review /franchise; do
               verify_route "$origin" "$route"
             done
           done
