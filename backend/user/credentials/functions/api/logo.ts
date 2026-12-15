@@ -14,7 +14,7 @@ const styles:Record<string,string>={
 export const packageDimensions=[['main_logo',2048,2048],['banner_logo',3840,2160],['story_logo',2160,3840],['icon_logo',1024,1024]] as const;
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 function json(data:unknown,status=200){return Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});}
-class PublicError extends Error{constructor(message:string,readonly status=400){super(message);}}
+class PublicError extends Error{readonly status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 function assert(condition:unknown,message:string):asserts condition{if(!condition)throw new PublicError(message,422);}
 const join=(parts:Uint8Array[])=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let offset=0;for(const part of parts){out.set(part,offset);offset+=part.length;}return out;};
 async function readBounded(stream:ReadableStream<Uint8Array>|null,limit:number){
