@@ -8,7 +8,7 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const task = useTask();
-  return <AuthLayout title="Log in" subtitle="Welcome to Digital Franchise Manager" footer={<p>Don’t have an account? <a href={paths.register}>Create Account</a></p>}>
+  return <AuthLayout title="Log in" subtitle="Welcome to Digital Franchise Manager" cardVariant="login" footer={<p>Don’t have an account? <a href={paths.register}>Create Account</a></p>}>
     <form onSubmit={e => task.submit(e, async () => {
       const state = await login(email, password);
       setPassword('');
@@ -25,6 +25,5 @@ export function Login() {
       <button disabled={task.busy}>{task.busy ? 'Signing in…' : 'Log in'}</button>
     </form>
     <GoogleButton label="Log in with Google" busy={task.busy} run={task.run} />
-    <p className="foot"><a href={paths.verify}>Verify your account</a></p>
   </AuthLayout>;
 }

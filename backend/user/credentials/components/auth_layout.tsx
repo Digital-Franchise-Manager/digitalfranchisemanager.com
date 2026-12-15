@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode, type FormEvent } from 'react';
 import logo from '../../../../frontend/dfm/assets/branding/dfm_main_logo.png';
 
-export function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: string; children?: ReactNode; footer?: ReactNode }) {
-  return <main className="auth-shell"><div className="auth-stack"><section className="auth-card" aria-labelledby="page-title">
+export function AuthLayout({ title, subtitle, children, footer, cardVariant }: { title: string; subtitle?: string; children?: ReactNode; footer?: ReactNode; cardVariant?: "login" }) {
+  return <main className="auth-shell"><div className="auth-stack"><section className={cardVariant === "login" ? "auth-card auth-card-login" : "auth-card"} aria-labelledby="page-title">
     <img className="brand" src={logo} alt="Digital Franchise Manager" />
     <h1 id="page-title">{title}</h1>
     {subtitle && <p className="subtitle">{subtitle}</p>}
