@@ -1,0 +1,10 @@
+# DFM Supabase project configuration.
+# Hosted preview branches must be provisioned separately with their own credentials.
+# No production credentials, remote overrides, or test data are committed.
+project_id = "digitalfranchisemanager"
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = false

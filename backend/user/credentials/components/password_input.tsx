@@ -16,7 +16,10 @@ export function PasswordInput({ label, value, onChange, autoComplete = 'new-pass
     </div>
     {showRules && <ul id={id + '-rules'} className="rules" aria-live="polite">
       <li className={rules.length ? 'met' : ''}>{rules.length ? '✓' : '○'} At least 8 characters</li>
-      <li className={rules.character ? 'met' : ''}>{rules.character ? '✓' : '○'} At least one number or special character</li>
+      <li className={rules.lowercase ? 'met' : ''}>{rules.lowercase ? '✓' : '○'} At least one lowercase letter</li>
+      <li className={rules.uppercase ? 'met' : ''}>{rules.uppercase ? '✓' : '○'} At least one uppercase letter</li>
+      <li className={rules.digit ? 'met' : ''}>{rules.digit ? '✓' : '○'} At least one number</li>
+      <li className={rules.symbol ? 'met' : ''}>{rules.symbol ? '✓' : '○'} At least one supported special character (e.g. !, @, #)</li>
     </ul>}
   </div>;
 }

@@ -1,0 +1,426 @@
+name: DFM authentication build and Pages deployment
+
+on:
+  push:
+    branches: [feature/direct-pages-deployment, main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Publish validated main to production (requires configured production environment)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dfm-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-lockfile:
+    # Lockfile refresh on the explicitly approved feature branch.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/direct-pages-deployment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.lock.outputs.revision }}
+    steps:
+      - name: Check out verified Git revision (SHA-256 compatible)
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          FETCH_REF: refs/heads/feature/direct-pages-deployment
+          EXPECTED_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Digital-Franchise-Manager/digitalfranchisemanager.com
+          case "$EXPECTED_SHA" in
+            *[!0-9a-f]*|'') echo "Invalid expected commit"; exit 1 ;;
+          esac
+          case "${#EXPECTED_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) echo "Unsupported commit hash length"; exit 1 ;;
+          esac
+          case "$FETCH_REF" in
+            refs/heads/*|refs/pull/*/merge) ;;
+            *) echo "Unexpected checkout ref"; exit 1 ;;
+          esac
+          git check-ref-format "$FETCH_REF"
+          git init --object-format="$format" .
+          test "$(git rev-parse --show-object-format)" = "$format"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" GIT_TERMINAL_PROMPT=0 git -c protocol.version=2 fetch --no-tags --depth=1 origin "$FETCH_REF"
+          unset basic GH_TOKEN
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_SHA"
+          git checkout --detach "$EXPECTED_SHA"
+          echo "Verified $format checkout: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Resolve and commit only the approved lockfile
+        id: lock
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd backend/user/credentials
+          # Refresh the existing lockfile against pinned manifest versions.
+          # npm resolves real registry integrity hashes; never hand-edit them.
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git diff --exit-code -- package.json
+          git add -- package-lock.json
+          if ! git diff --cached --quiet -- package-lock.json; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build(auth): refresh pinned deployment dependencies'
+            basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::$basic"
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" GIT_TERMINAL_PROMPT=0 git push origin HEAD:refs/heads/feature/direct-pages-deployment
+            unset basic
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: [generate-lockfile]
+    if: always() && (needs.generate-lockfile.result == 'success' || needs.generate-lockfile.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend/user/credentials
+    steps:
+      - name: Check out verified Git revision (SHA-256 compatible)
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          FETCH_REF: ${{ needs.generate-lockfile.result == 'success' && 'refs/heads/feature/direct-pages-deployment' || github.ref }}
+          EXPECTED_SHA: ${{ needs.generate-lockfile.outputs.revision || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Digital-Franchise-Manager/digitalfranchisemanager.com
+          case "$EXPECTED_SHA" in
+            *[!0-9a-f]*|'') echo "Invalid expected commit"; exit 1 ;;
+          esac
+          case "${#EXPECTED_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) echo "Unsupported commit hash length"; exit 1 ;;
+          esac
+          case "$FETCH_REF" in
+            refs/heads/*|refs/pull/*/merge) ;;
+            *) echo "Unexpected checkout ref"; exit 1 ;;
+          esac
+          git check-ref-format "$FETCH_REF"
+          git init --object-format="$format" .
+          test "$(git rev-parse --show-object-format)" = "$format"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" GIT_TERMINAL_PROMPT=0 git -c protocol.version=2 fetch --no-tags --depth=1 origin "$FETCH_REF"
+          unset basic GH_TOKEN
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_SHA"
+          git checkout --detach "$EXPECTED_SHA"
+          echo "Verified $format checkout: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify bootstrap checkout revision
+        if: needs.generate-lockfile.result == 'success'
+        env:
+          EXPECTED_REVISION: ${{ needs.generate-lockfile.outputs.revision }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_REVISION"
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=low
+      - name: Check output
+        run: test -s dist/index.html
+
+  preview:
+    name: Cloudflare preview and Supabase connectivity
+    needs: [validate]
+    # The lockfile job is intentionally skipped on PRs. Override the implicit
+    # success() dependency-chain check, but still require validation success.
+    # Never expose deployment credentials to forked or unrelated PRs.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/direct-pages-deployment' && github.base_ref == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: preview
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend/user/credentials
+    env:
+      VITE_SUPABASE_URL: ${{ vars.PREVIEW_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SMS_MFA_ENABLED: ${{ vars.SMS_MFA_ENABLED }}
+      PREVIEW_SUPABASE_PROJECT_REF: ${{ vars.PREVIEW_SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Check out verified Git revision (SHA-256 compatible)
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          FETCH_REF: refs/heads/feature/direct-pages-deployment
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Digital-Franchise-Manager/digitalfranchisemanager.com
+          case "$EXPECTED_SHA" in
+            *[!0-9a-f]*|'') echo "Invalid expected commit"; exit 1 ;;
+          esac
+          case "${#EXPECTED_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) echo "Unsupported commit hash length"; exit 1 ;;
+          esac
+          case "$FETCH_REF" in
+            refs/heads/*|refs/pull/*/merge) ;;
+            *) echo "Unexpected checkout ref"; exit 1 ;;
+          esac
+          git check-ref-format "$FETCH_REF"
+          git init --object-format="$format" .
+          test "$(git rev-parse --show-object-format)" = "$format"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" GIT_TERMINAL_PROMPT=0 git -c protocol.version=2 fetch --no-tags --depth=1 origin "$FETCH_REF"
+          unset basic GH_TOKEN
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_SHA"
+          git checkout --detach "$EXPECTED_SHA"
+          echo "Verified $format checkout: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Validate isolated Supabase preview configuration
+        env:
+          PREVIEW_RELEASE_APPROVED: ${{ vars.PREVIEW_RELEASE_APPROVED }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PREVIEW_RELEASE_APPROVED" = true
+          node --input-type=module -e '
+            const ref=process.env.PREVIEW_SUPABASE_PROJECT_REF;
+            const key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+            const u=new URL(process.env.VITE_SUPABASE_URL);
+            if(!/^[a-z0-9]{20}$/.test(ref)||ref==="cohwbhtgqsyofvnhkqby"||u.origin!=="https://"+ref+".supabase.co"||u.pathname!=="/"||u.username||u.password||u.search||u.hash||!key?.startsWith("sb_publishable_"))throw new Error("An isolated Supabase preview project and its publishable key are required");
+            const response=await fetch(new URL("/auth/v1/settings",u),{headers:{apikey:key},signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw new Error("Preview Auth connectivity check failed: "+response.status);
+            const settings=await response.json();
+            if(settings.external?.email!==true)throw new Error("Preview email authentication is unavailable");
+            console.log("Isolated preview Auth endpoint reachable; email provider enabled");
+          '
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=low
+      - name: Check preview build output
+        run: test -s dist/index.html
+      - name: Upload only to the Cloudflare preview branch
+        id: preview_upload
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          revision="$(git rev-parse HEAD)"
+          [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
+          deployment_log="$(mktemp)"
+          trap 'rm -f "$deployment_log"' EXIT
+          NO_COLOR=1 npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision" 2>&1 | tee "$deployment_log"
+          # Accept exactly one unique deployment origin from the successful Wrangler output.
+          mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
+          test "${#origins[@]}" -eq 1
+          echo "origin=${origins[0]}" >> "$GITHUB_OUTPUT"
+      - name: Verify deployed preview routes match the built application
+        shell: bash
+        env:
+          DEPLOYMENT_ORIGIN: ${{ steps.preview_upload.outputs.origin }}
+          ACCESS_ID: ${{ secrets.PREVIEW_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.PREVIEW_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          headers=()
+          if [[ -n "$ACCESS_ID" || -n "$ACCESS_SECRET" ]]; then
+            test -n "$ACCESS_ID" && test -n "$ACCESS_SECRET"
+            headers=(-H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET")
+          fi
+          [[ "$DEPLOYMENT_ORIGIN" =~ ^https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev$ ]]
+          alias_origin=https://feature-direct-pages-deploym.digitalfranchisemanager.pages.dev
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          # Retry both HTTP failures and stale HTML, but never accept a mismatch.
+          verify_route() {
+            local origin="$1" route="$2" attempt
+            for attempt in 1 2 3 4 5 6 7 8; do
+              if curl --fail --silent --show-error --max-time 15 --proto '=https' \
+                  -H 'Cache-Control: no-cache' "${headers[@]}" \
+                  --output "$response" "$origin$route" && cmp -s dist/index.html "$response"; then
+                echo "Verified $origin$route"
+                return 0
+              fi
+              echo "Attempt $attempt/8: $origin$route not yet serving the expected build"
+              if [[ "$attempt" -lt 8 ]]; then sleep 5; fi
+            done
+            echo "::error::Preview route did not match the verified build: $origin$route"
+            return 1
+          }
+          for origin in "$DEPLOYMENT_ORIGIN" "$alias_origin"; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/review /franchise; do
+              verify_route "$origin" "$route"
+            done
+          done
+          echo "Unique deployment and stable preview routes served the verified build"
+
+  deploy:
+    needs: [validate]
+    # The lockfile job is skipped on manual production runs; require successful validation explicitly.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && github.repository == 'Digital-Franchise-Manager/digitalfranchisemanager.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        working-directory: backend/user/credentials
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SMS_MFA_ENABLED: ${{ vars.SMS_MFA_ENABLED }}
+    steps:
+      - name: Check out verified Git revision (SHA-256 compatible)
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          FETCH_REF: refs/heads/main
+          EXPECTED_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Digital-Franchise-Manager/digitalfranchisemanager.com
+          case "$EXPECTED_SHA" in
+            *[!0-9a-f]*|'') echo "Invalid expected commit"; exit 1 ;;
+          esac
+          case "${#EXPECTED_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) echo "Unsupported commit hash length"; exit 1 ;;
+          esac
+          case "$FETCH_REF" in
+            refs/heads/*|refs/pull/*/merge) ;;
+            *) echo "Unexpected checkout ref"; exit 1 ;;
+          esac
+          git check-ref-format "$FETCH_REF"
+          git init --object-format="$format" .
+          test "$(git rev-parse --show-object-format)" = "$format"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="Authorization: Basic $basic" GIT_TERMINAL_PROMPT=0 git -c protocol.version=2 fetch --no-tags --depth=1 origin "$FETCH_REF"
+          unset basic GH_TOKEN
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_SHA"
+          git checkout --detach "$EXPECTED_SHA"
+          echo "Verified $format checkout: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Check production configuration and release gate
+        shell: bash
+        env:
+          AUTH_RELEASE_APPROVED: ${{ vars.AUTH_RELEASE_APPROVED }}
+          FRANCHISE_RELEASE_APPROVED: ${{ vars.FRANCHISE_RELEASE_APPROVED }}
+        run: |
+          set -euo pipefail
+          test "$AUTH_RELEASE_APPROVED" = true
+          test "$FRANCHISE_RELEASE_APPROVED" = true
+          test -f security/franchise_onboarding.sql
+          test -f security/logo_storage.sql
+          test -f security/profile_completion.sql
+          node --input-type=module -e '
+            const key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+            const u=new URL(process.env.VITE_SUPABASE_URL);
+            const productionRef="cohwbhtgqsyofvnhkqby";
+            if(u.origin!=="https://"+productionRef+".supabase.co"||u.pathname!=="/"||u.username||u.password||u.search||u.hash||!key?.startsWith("sb_publishable_"))throw new Error("The approved production Supabase project and publishable key are required");
+            const response=await fetch(new URL("/auth/v1/settings",u),{headers:{apikey:key},signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw new Error("Production Auth connectivity check failed: "+response.status);
+            const settings=await response.json();
+            if(settings.external?.email!==true||settings.external?.anonymous_users===true||settings.disable_signup===true)throw new Error("Required production Auth providers are not configured");
+            console.log("Approved production Auth endpoint reachable; email provider enabled");
+          '
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=low
+      - name: Check production build output
+        run: test -s dist/index.html
+      - name: Direct upload to Cloudflare Pages
+        id: production_upload
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          revision="$(git rev-parse HEAD)"
+          [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
+          deployment_log="$(mktemp)"
+          trap 'rm -f "$deployment_log"' EXIT
+          NO_COLOR=1 npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=main --commit-hash="$revision" 2>&1 | tee "$deployment_log"
+          mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
+          test "${#origins[@]}" -le 1
+          if [[ "${#origins[@]}" -eq 1 ]]; then
+            echo "origin=${origins[0]}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify production routes match the built application
+        shell: bash
+        env:
+          DEPLOYMENT_ORIGIN: ${{ steps.production_upload.outputs.origin }}
+        run: |
+          set -euo pipefail
+          stable_origin=https://digitalfranchisemanager.pages.dev
+          origins=()
+          if [[ -n "$DEPLOYMENT_ORIGIN" ]]; then
+            [[ "$DEPLOYMENT_ORIGIN" =~ ^https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev$ ]]
+            origins+=("$DEPLOYMENT_ORIGIN")
+          fi
+          origins+=("$stable_origin")
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          verify_route() {
+            local origin="$1" route="$2" attempt
+            for attempt in 1 2 3 4 5 6 7 8; do
+              if curl --fail --silent --show-error --max-time 15 --proto '=https' \
+                  -H 'Cache-Control: no-cache' --output "$response" "$origin$route" && cmp -s dist/index.html "$response"; then
+                echo "Verified $origin$route"
+                return 0
+              fi
+              echo "Attempt $attempt/8: production route not yet serving the expected build"
+              if [[ "$attempt" -lt 8 ]]; then sleep 5; fi
+            done
+            echo "::error::Production route did not match the verified build: $origin$route"
+            return 1
+          }
+          for origin in "${origins[@]}"; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/review /franchise; do
+              verify_route "$origin" "$route"
+            done
+          done
+          echo "Production Pages routes served the verified build; custom domain activation is a separate release step"

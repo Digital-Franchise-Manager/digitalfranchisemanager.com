@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AuthLayout, Feedback, useTask } from '../components/auth_layout';
+import { GoogleButton } from '../components/google_button';
 import { PasswordInput } from '../components/password_input';
 import { register } from '../services/auth_service';
 import { go, paths } from '../security/auth_guard';
@@ -13,7 +14,18 @@ export function SignUp() {
   const task = useTask();
   return <AuthLayout title="Create account" subtitle="Start your DFM franchise journey">
     <form onSubmit={e => task.submit(e, async () => {
-      await register({ firstName, lastName, email, password, confirmation, postcode });
+      // Keep only the pending email in this tab; never put credentials in a URL.
+      try {
+        window.sessionStorage.setItem('dfm.pendingVerificationEmail', email.trim());
+      } catch {
+        throw new Error('Enable browser session storage before registering.');
+      }
+      try {
+        await register({ firstName, lastName, email, password, confirmation, postcode });
+      } catch (error) {
+        try { window.sessionStorage.removeItem('dfm.pendingVerificationEmail'); } catch { /* storage unavailable */ }
+        throw error;
+      }
       setPassword(''); setConfirmation(''); go(paths.verify);
     })}>
       <div className="name-row">
@@ -30,6 +42,7 @@ export function SignUp() {
       <Feedback error={task.error} />
       <button disabled={task.busy}>{task.busy ? 'Creating account…' : 'Create account'}</button>
     </form>
+    <GoogleButton label="Sign up with Google" busy={task.busy} run={task.run} />
     <p className="foot">Already registered? <a href={paths.login}>Log in</a></p>
   </AuthLayout>;
 }
