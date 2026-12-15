@@ -1,10 +1,10 @@
-import { paths,go } from '../security/auth_guard.ts';
+import { paths,go } from '../../credentials/security/auth_guard.ts';
 import { identityError,coloursError,type FranchiseIdentity,type FranchiseColours } from '../security/validation.ts';
 export type Franchise = Partial<FranchiseIdentity & FranchiseColours> & { user_id:string; security_choice:'skip'|'sms'|null; identity_revision:string; approved_logo_id:string|null; home_ground_selected:boolean; launched_at:string|null };
 export type FranchisePatch = Partial<FranchiseIdentity & FranchiseColours> & { security_choice?:'skip'|'sms' };
 async function request(path:string,body?:unknown) {
-  const { auth }=await import('./supabase_client');
-  const { requireCompletedProfile }=await import('./session_service');
+  const { auth }=await import('../../credentials/services/supabase_client');
+  const { requireCompletedProfile }=await import('../../credentials/services/session_service');
   const user=await requireCompletedProfile();
   const {data,error}=await auth().getSession();
   if(error||!data.session||data.session.user.id!==user.id)throw new Error('Sign in again to continue.');

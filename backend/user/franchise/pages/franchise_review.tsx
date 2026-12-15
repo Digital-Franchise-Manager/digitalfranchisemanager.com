@@ -1,10 +1,10 @@
 import {useEffect,useState} from 'react';
-import {AuthLayout,Feedback,useTask} from '../components/auth_layout';
+import {AuthLayout,Feedback,useTask} from '../../credentials/components/auth_layout';
 import {loadStep,type Franchise} from '../services/franchise_service';
 import {logoState,launchFranchise,type LogoState} from '../services/logo_service';
 import {getHomeGround,type HomeGroundState} from '../services/home_ground_service';
 import {GroundPreview} from './home_ground_selection';
-import {go,paths} from '../security/auth_guard';
+import {go,paths} from '../../credentials/security/auth_guard';
 export function FranchiseReview(){
   const [f,setF]=useState<Franchise|null>(null);const [logos,setLogos]=useState<LogoState|null>(null);const [ground,setGround]=useState<HomeGroundState|null>(null);const [confirm,setConfirm]=useState(false);const task=useTask();
   useEffect(()=>{void task.run(async()=>{const draft=await loadStep(paths.review);if(!draft)return;setF(draft);setLogos(await logoState());setGround(await getHomeGround());});},[]);

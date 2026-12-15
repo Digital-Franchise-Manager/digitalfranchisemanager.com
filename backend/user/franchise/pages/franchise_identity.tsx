@@ -1,8 +1,8 @@
 import { useEffect,useState } from 'react';
-import { AuthLayout,Feedback,useTask } from '../components/auth_layout';
+import { AuthLayout,Feedback,useTask } from '../../credentials/components/auth_layout';
 import { loadStep,saveFranchise } from '../services/franchise_service';
 import { identityError } from '../security/validation';
-import { go,paths } from '../security/auth_guard';
+import { go,paths } from '../../credentials/security/auth_guard';
 export function FranchiseIdentityPage(){
   const [location,setLocation]=useState('');const [mascot,setMascot]=useState('');const [abbr,setAbbr]=useState('');const [ready,setReady]=useState(false);const task=useTask();
   useEffect(()=>{void task.run(async()=>{const f=await loadStep(paths.identity);if(!f)return;setLocation(f.primary_name??'');setMascot(f.secondary_name??'');setAbbr(f.abbreviation??'');setReady(true);});},[]);
