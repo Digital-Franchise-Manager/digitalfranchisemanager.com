@@ -2,8 +2,23 @@ import { useRef, useState, type ReactNode, type FormEvent } from 'react';
 import logo from '../../../../frontend/dfm/assets/branding/dfm_main_logo.png';
 
 export function AuthLayout({ title, subtitle, children, footer, cardVariant }: { title: string; subtitle?: string; children?: ReactNode; footer?: ReactNode; cardVariant?: "login" }) {
-  return <main className={cardVariant === "login" ? "auth-shell auth-shell-login" : "auth-shell"}><div className="auth-stack">{cardVariant === "login" && <img className="brand brand-login" src={logo} alt="Digital Franchise Manager" />}<section className={cardVariant === "login" ? "auth-card auth-card-login" : "auth-card"} aria-labelledby="page-title">
-    {cardVariant !== "login" && <img className="brand" src={logo} alt="Digital Franchise Manager" />}
+  if (cardVariant === "login") {
+    return <main className="auth-shell auth-shell-login">
+      <div className="auth-stack login-stack">
+        <header className="login-brand-region">
+          <img className="brand brand-login" src={logo} alt="Digital Franchise Manager" />
+        </header>
+        <section className="auth-card auth-card-login" aria-labelledby="page-title">
+          <h1 id="page-title">{title}</h1>
+          {subtitle && <p className="subtitle">{subtitle}</p>}
+          {children}
+        </section>
+        {footer && <footer className="auth-footer login-footer">{footer}</footer>}
+      </div>
+    </main>;
+  }
+  return <main className="auth-shell"><div className="auth-stack"><section className="auth-card" aria-labelledby="page-title">
+    <img className="brand" src={logo} alt="Digital Franchise Manager" />
     <h1 id="page-title">{title}</h1>
     {subtitle && <p className="subtitle">{subtitle}</p>}
     {children}
