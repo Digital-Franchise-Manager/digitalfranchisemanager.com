@@ -252,7 +252,7 @@ jobs:
             test -n "$ACCESS_ID" && test -n "$ACCESS_SECRET"
             headers=(-H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET")
           fi
-          origin=https://feature-direct-pages-deployment.digitalfranchisemanager.pages.dev
+          origin=https://feature-direct-pages-deploym.digitalfranchisemanager.pages.dev
           for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password; do
             cmp dist/index.html <(curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 20 "${headers[@]}" "$origin$route")
           done
