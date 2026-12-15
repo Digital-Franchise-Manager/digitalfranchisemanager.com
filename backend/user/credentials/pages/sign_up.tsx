@@ -14,7 +14,18 @@ export function SignUp() {
   const task = useTask();
   return <AuthLayout title="Create account" subtitle="Start your DFM franchise journey">
     <form onSubmit={e => task.submit(e, async () => {
-      await register({ firstName, lastName, email, password, confirmation, postcode });
+      // Keep only the pending email in this tab; never put credentials in a URL.
+      try {
+        window.sessionStorage.setItem('dfm.pendingVerificationEmail', email.trim());
+      } catch {
+        throw new Error('Enable browser session storage before registering.');
+      }
+      try {
+        await register({ firstName, lastName, email, password, confirmation, postcode });
+      } catch (error) {
+        try { window.sessionStorage.removeItem('dfm.pendingVerificationEmail'); } catch { /* storage unavailable */ }
+        throw error;
+      }
       setPassword(''); setConfirmation(''); go(paths.verify);
     })}>
       <div className="name-row">
