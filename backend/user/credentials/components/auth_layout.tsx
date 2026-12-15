@@ -1,13 +1,13 @@
 import { useRef, useState, type ReactNode, type FormEvent } from 'react';
 import logo from '../../../../frontend/dfm/assets/branding/dfm_main_logo.png';
 
-export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
-  return <main className="auth-shell"><section className="auth-card" aria-labelledby="page-title">
-    <img className="brand" src={logo} alt="Digital Franchise Manager" />
+export function AuthLayout({ title, subtitle, children, footer, cardVariant }: { title: string; subtitle?: string; children?: ReactNode; footer?: ReactNode; cardVariant?: "login" }) {
+  return <main className={cardVariant === "login" ? "auth-shell auth-shell-login" : "auth-shell"}><div className="auth-stack">{cardVariant === "login" && <img className="brand brand-login" src={logo} alt="Digital Franchise Manager" />}<section className={cardVariant === "login" ? "auth-card auth-card-login" : "auth-card"} aria-labelledby="page-title">
+    {cardVariant !== "login" && <img className="brand" src={logo} alt="Digital Franchise Manager" />}
     <h1 id="page-title">{title}</h1>
     {subtitle && <p className="subtitle">{subtitle}</p>}
     {children}
-  </section></main>;
+  </section>{footer && <div className="auth-footer">{footer}</div>}</div></main>;
 }
 export function Feedback({ error, message }: { error?: string; message?: string }) {
   return <>{error && <p className="feedback error" role="alert">{error}</p>}{message && <p className="feedback success" role="status">{message}</p>}</>;

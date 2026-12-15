@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AuthLayout, Feedback, useTask } from '../components/auth_layout';
+import { GoogleButton } from '../components/google_button';
 import { PasswordInput } from '../components/password_input';
 import { register } from '../services/auth_service';
 import { go, paths } from '../security/auth_guard';
@@ -30,6 +31,7 @@ export function SignUp() {
       <Feedback error={task.error} />
       <button disabled={task.busy}>{task.busy ? 'Creating account…' : 'Create account'}</button>
     </form>
+    <GoogleButton label="Sign up with Google" busy={task.busy} run={task.run} />
     <p className="foot">Already registered? <a href={paths.login}>Log in</a></p>
   </AuthLayout>;
 }
