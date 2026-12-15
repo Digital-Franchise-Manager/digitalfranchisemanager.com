@@ -1,7 +1,8 @@
 import { auth } from './supabase_client';
+import { hasGoogleIdentity, hasEmailIdentity } from './profile_service';
 import { callbackUrl, paths } from '../security/auth_guard';
 import { emailValid, passwordError, registrationError, validCode, type Registration } from '../security/validation';
-import { getAuthState, needsMfa, requireReady, signOut, verifiedUser } from './session_service';
+import { getAuthState, needsMfa, requireReady, requireCompletedProfile, signOut, verifiedUser } from './session_service';
 
 export async function register(input: Registration) {
   const invalid = registrationError(input);
@@ -134,13 +135,39 @@ export async function resetPassword(password: string, confirmation: string) {
   await signOut();
 }
 export async function reauthenticate(currentPassword: string) {
-  const user = await verifiedUser();
+  const user = await requireCompletedProfile();
+  if (hasGoogleIdentity(user) && !hasEmailIdentity(user)) throw new Error('Manage your Google password through Google.');
   if (!currentPassword) throw new Error('Enter your current password.');
   const { data, error } = await auth().signInWithPassword({ email: user.email!, password: currentPassword });
   if (error || data.user?.id !== user.id) throw new Error('Current password could not be verified.');
   return needsMfa();
 }
 export async function changePassword(password: string, confirmation: string) {
+  await requireCompletedProfile();
   await updatePassword(password, confirmation);
   await signOut();
+}
+
+export async function startGoogle() {
+  const { error } = await auth().signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: callbackUrl(paths.google), scopes: 'openid email profile', queryParams: { prompt: 'select_account' } },
+  });
+  if (error) throw new Error('Unable to continue with Google. Please try again.');
+}
+export async function finishGoogle() {
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('code');
+  const flowId = url.searchParams.get('sb_flow_id') || undefined;
+  const failed = url.searchParams.has('error') || new URLSearchParams(url.hash.slice(1)).has('error');
+  window.history.replaceState(null, '', url.pathname);
+  if (failed || !code) throw new Error('Google sign-in was cancelled or expired. Please try again.');
+  const { data, error } = await auth().exchangeCodeForSession(code, flowId ? { flowId } : undefined);
+  if (error || !data.session) throw new Error('Google sign-in could not be completed. Start again in this browser.');
+  const user = await verifiedUser();
+  if (!hasGoogleIdentity(user) || user.id !== data.session.user.id) {
+    await signOut();
+    throw new Error('Invalid Google sign-in session.');
+  }
+  return getAuthState();
 }
