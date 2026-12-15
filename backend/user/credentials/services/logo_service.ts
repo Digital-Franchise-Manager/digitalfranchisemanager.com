@@ -13,4 +13,4 @@ async function call<T>(action:string,payload:Record<string,unknown>={}):Promise<
 export const logoState=()=>call<LogoState>('list');
 export const generateLogo=(style:LogoStyle,brief:string)=>call<LogoState>('generate',{style,brief});
 export const approveLogo=(candidateId:string)=>call<LogoState>('approve',{candidateId});
-export const launchFranchise=()=>call<{launched:true}>('launch');
+export const launchFranchise=(candidateId:string)=>call<{launched:true}>('launch',{candidateId});

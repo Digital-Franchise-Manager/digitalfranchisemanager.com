@@ -59,3 +59,28 @@ test('SMS numbers are normalized without making mobile mandatory',()=>{
   assert.equal(mobileNumber('123'),'');
 });
 test('only approved logo styles are exposed',()=>assert.deepEqual([...logoStyles],['modern-sporting','traditional-crest','minimalist']));
+
+import { decodePng,renderPng,fingerprints,artworkQuality,packageDimensions,buildPrompt,onRequest } from '../functions/api/logo.ts';
+test('same-origin logo API rejects anonymous requests and fails closed without bindings',async()=>{
+  const denied=await onRequest({request:new Request('https://example.invalid/api/logo',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"generate"}'}),env:{}});
+  assert.equal(denied.status,401);
+  const disabled=await onRequest({request:new Request('https://example.invalid/api/logo',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer test'},body:'{"action":"generate"}'}),env:{}});
+  assert.equal(disabled.status,503);
+});
+test('deterministic logo package dimensions and PNG codec',async()=>{
+  const pixels=new Uint8Array(16*16*4);
+  for(let i=0;i<pixels.length;i+=4){pixels[i]=255;pixels[i+1]=(i/4)%256;pixels[i+3]=255;}
+  const original={width:16,height:16,pixels};
+  const encoded=await renderPng(original,32,24);
+  const again=await renderPng(original,32,24);
+  assert.deepEqual(encoded,again);
+  const decoded=await decodePng(encoded);
+  assert.equal(decoded.width,32);assert.equal(decoded.height,24);
+  assert.deepEqual(fingerprints(decoded),fingerprints(await decodePng(again)));
+  assert.equal(artworkQuality(decoded),false);
+  assert.deepEqual(packageDimensions.map(([n,w,h])=>[n,w,h]),[['main_logo',2048,2048],['banner_logo',3840,2160],['story_logo',2160,3840],['icon_logo',1024,1024]]);
+});
+test('logo prompts use approved identity, high-quality constraints and no futuristic option',()=>{
+  const prompt=buildPrompt({primary_name:'Coastal',secondary_name:'Krakens',abbreviation:'CKR',primary_colour:'#00FFFF',secondary_colour:'#001133',tertiary_colour:null,accent_colour:'#00FF00'},'modern-sporting','');
+  assert.match(prompt,/Coastal/);assert.match(prompt,/Krakens/);assert.match(prompt,/#00FFFF/);assert.match(prompt,/EXACT spelling/);assert.match(prompt,/No generic clipart/);
+});
