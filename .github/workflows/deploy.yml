@@ -243,7 +243,7 @@ jobs:
           [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
           deployment_log="$(mktemp)"
           trap 'rm -f "$deployment_log"' EXIT
-          NO_COLOR=1 (cd ../franchise && ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision") 2>&1 | tee "$deployment_log"
+          (cd ../franchise && NO_COLOR=1 ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision") 2>&1 | tee "$deployment_log"
           # Accept exactly one unique deployment origin from the successful Wrangler output.
           mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
           test "${#origins[@]}" -eq 1
@@ -386,7 +386,7 @@ jobs:
           [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
           deployment_log="$(mktemp)"
           trap 'rm -f "$deployment_log"' EXIT
-          NO_COLOR=1 (cd ../franchise && ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=main --commit-hash="$revision") 2>&1 | tee "$deployment_log"
+          (cd ../franchise && NO_COLOR=1 ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=main --commit-hash="$revision") 2>&1 | tee "$deployment_log"
           mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
           test "${#origins[@]}" -le 1
           if [[ "${#origins[@]}" -eq 1 ]]; then
