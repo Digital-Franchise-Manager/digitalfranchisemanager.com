@@ -1,10 +1,10 @@
-import { auth } from './supabase_client';
-import { requireCompletedProfile } from './session_service';
-import { paths,go } from '../security/auth_guard';
-import { identityError,coloursError,type FranchiseIdentity,type FranchiseColours } from '../security/validation';
-export type Franchise = Partial<FranchiseIdentity & FranchiseColours> & { user_id:string; security_choice:'skip'|'sms'|null; identity_revision:string; approved_logo_id:string|null; launched_at:string|null };
+import { paths,go } from '../security/auth_guard.ts';
+import { identityError,coloursError,type FranchiseIdentity,type FranchiseColours } from '../security/validation.ts';
+export type Franchise = Partial<FranchiseIdentity & FranchiseColours> & { user_id:string; security_choice:'skip'|'sms'|null; identity_revision:string; approved_logo_id:string|null; home_ground_selected:boolean; launched_at:string|null };
 export type FranchisePatch = Partial<FranchiseIdentity & FranchiseColours> & { security_choice?:'skip'|'sms' };
 async function request(path:string,body?:unknown) {
+  const { auth }=await import('./supabase_client');
+  const { requireCompletedProfile }=await import('./session_service');
   const user=await requireCompletedProfile();
   const {data,error}=await auth().getSession();
   if(error||!data.session||data.session.user.id!==user.id)throw new Error('Sign in again to continue.');
@@ -27,21 +27,22 @@ export function coloursComplete(f:Franchise|null):boolean {
 }
 export function nextFranchiseStep(f:Franchise|null) {
   if(f?.launched_at)return paths.dashboard;
-  if(!f?.security_choice)return paths.security;
   if(!identityComplete(f))return paths.identity;
   if(!coloursComplete(f))return paths.colours;
   if(!f.approved_logo_id)return paths.logo;
+  if(!f.home_ground_selected)return paths.homeGround;
   return paths.review;
 }
-export async function loadStep(step:typeof paths.security|typeof paths.identity|typeof paths.colours|typeof paths.logo|typeof paths.review|typeof paths.dashboard) {
+export async function loadStep(step:typeof paths.security|typeof paths.identity|typeof paths.colours|typeof paths.logo|typeof paths.homeGround|typeof paths.review|typeof paths.dashboard) {
   const f=await getFranchise();
   const next=nextFranchiseStep(f);
   if(step===paths.security)return f; // Account security remains accessible after launch.
   if(f?.launched_at&&step!==paths.dashboard){go(paths.dashboard);return null;}
   if(step===paths.dashboard&&next!==paths.dashboard){go(next);return null;}
-  if(step===paths.identity&&!f?.security_choice){go(paths.security);return null;}
-  if(step===paths.colours&&(!f?.security_choice||!identityComplete(f))){go(next);return null;}
-  if(step===paths.logo&&(!f?.security_choice||!identityComplete(f)||!coloursComplete(f))){go(next);return null;}
+  if(step===paths.identity&&!f)return await saveFranchise({});
+  if(step===paths.colours&&!identityComplete(f)){go(next);return null;}
+  if(step===paths.logo&&(!identityComplete(f)||!coloursComplete(f))){go(next);return null;}
+  if(step===paths.homeGround&&(!f?.approved_logo_id||!identityComplete(f)||!coloursComplete(f))){go(next);return null;}
   if(step===paths.review&&next!==paths.review){go(next);return null;}
   return f;
 }

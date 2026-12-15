@@ -84,3 +84,33 @@ test('logo prompts use approved identity, high-quality constraints and no futuri
   const prompt=buildPrompt({primary_name:'Coastal',secondary_name:'Krakens',abbreviation:'CKR',primary_colour:'#00FFFF',secondary_colour:'#001133',tertiary_colour:null,accent_colour:'#00FF00'},'modern-sporting','');
   assert.match(prompt,/Coastal/);assert.match(prompt,/Krakens/);assert.match(prompt,/#00FFFF/);assert.match(prompt,/EXACT spelling/);assert.match(prompt,/No generic clipart/);
 });
+
+import {nextFranchiseStep,type Franchise} from '../services/franchise_service.ts';
+import {paths} from '../security/auth_guard.ts';
+import {validGroundName,validGroundState,starterLevel} from '../services/home_ground_service.ts';
+test('new accounts go straight to identity, never optional MFA setup',()=>{
+ assert.equal(nextFranchiseStep(null),paths.identity);
+ const f:Franchise={user_id:'test',security_choice:null,identity_revision:'test',approved_logo_id:null,home_ground_selected:false,launched_at:null};
+ assert.equal(nextFranchiseStep(f),paths.identity);
+ const named={...f,primary_name:'Coastal',secondary_name:'Krakens',abbreviation:'CKR'};
+ assert.equal(nextFranchiseStep(named),paths.colours);
+ const coloured={...named,primary_colour:'#112233',secondary_colour:'#00FF00'};
+ assert.equal(nextFranchiseStep(coloured),paths.logo);
+ const branded={...coloured,approved_logo_id:'test'};
+ assert.equal(nextFranchiseStep(branded),paths.homeGround);
+ assert.equal(nextFranchiseStep({...branded,home_ground_selected:true}),paths.review);
+ assert.equal(nextFranchiseStep({...branded,home_ground_selected:true,launched_at:'2026-12-16'}),paths.dashboard);
+});
+test('exactly three distinct starter ground layouts and valid saved selection',()=>{
+ const scene={buildings:0,trees:5,hills:true,water:false,dry:false,houses:true};
+ const options=[{slot:1,layout:0,scene},{slot:2,layout:1,scene},{slot:3,layout:2,scene}];
+ const state={options,level:1,selected_slot:null,ground_name:null};
+ assert.equal(starterLevel,'Level 1 — Grassroot Start-up Club');
+ assert.equal(validGroundState(state),true);
+ assert.equal(validGroundState({...state,options:options.slice(0,2)}),false);
+ assert.equal(validGroundState({...state,level:2}),false);
+ assert.equal(validGroundState({...state,options:[options[0],options[0],options[2]]}),false);
+ assert.equal(validGroundState({...state,selected_slot:4,ground_name:'Local Oval'}),false);
+ assert.equal(validGroundState({...state,selected_slot:2,ground_name:'Local Oval'}),true);
+ assert.equal(validGroundName('  '),false);
+});

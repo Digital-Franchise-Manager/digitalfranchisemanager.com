@@ -12,6 +12,6 @@ export function FranchiseIdentityPage(){
       <label htmlFor="franchise-mascot">Franchise Secondary Name (Mascot)</label><input id="franchise-mascot" required maxLength={60} value={mascot} onChange={e=>setMascot(e.target.value)}/>
       <label htmlFor="franchise-abbr">Franchise Abbreviation</label><input id="franchise-abbr" required minLength={3} maxLength={4} pattern="[A-Z]{3,4}" value={abbr} onChange={e=>setAbbr(e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4))}/>
       <p className="hint">3–4 letters only.</p><button disabled={task.busy}>Continue to colours</button>
-    </form>}<Feedback error={task.error}/><a className="action secondary" href={paths.security}>Back</a>
+    </form>}<Feedback error={task.error}/>
   </AuthLayout>;
 }

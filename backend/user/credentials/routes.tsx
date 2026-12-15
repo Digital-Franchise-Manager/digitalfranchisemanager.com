@@ -11,6 +11,7 @@ import { AccountSecurity } from './pages/account_security';
 import { FranchiseIdentityPage } from './pages/franchise_identity';
 import { FranchiseColoursPage } from './pages/franchise_colours';
 import { FranchiseLogoDesigner } from './pages/franchise_logo_designer';
+import { HomeGroundSelection } from './pages/home_ground_selection';
 import { FranchiseReview } from './pages/franchise_review';
 import { FranchiseDashboard } from './pages/franchise_dashboard';
 import { getFranchise,nextFranchiseStep } from './services/franchise_service';
@@ -39,10 +40,10 @@ function Account() {
   return <AuthLayout title="Your account" subtitle={ready ? 'You are signed in.' : 'Checking your session…'}>
     {ready && <>
       {googleOnly ? <p className="hint">Your password is managed through your Google account.</p> : <a className="action" href={paths.change}>Change password</a>}
-      <a className="action secondary" href={paths.security}>Account security (SMS MFA)</a><a className="action secondary" href={paths.account}>Continue to franchise</a>
+      <a className="action secondary" href={paths.security}>Account security</a><a className="action secondary" href={paths.account}>Continue to franchise</a>
       <button className="secondary" disabled={task.busy} onClick={() => task.run(async () => { await signOut(); go(paths.login); })}>Log out</button>
       <Feedback error={task.error} />
-      <p className="hint">Franchise onboarding and the game dashboard are not part of this release.</p>
+      <p className="hint">Manage your account and return to your franchise.</p>
     </>}
   </AuthLayout>;
 }
@@ -62,6 +63,7 @@ export function App() {
     case paths.identity: return <FranchiseIdentityPage />;
     case paths.colours: return <FranchiseColoursPage />;
     case paths.logo: return <FranchiseLogoDesigner />;
+    case paths.homeGround: return <HomeGroundSelection />;
     case paths.review: return <FranchiseReview />;
     case paths.dashboard: return <FranchiseDashboard />;
     default: return <AuthLayout title="Page not found"><a className="action" href={paths.login}>Return to login</a></AuthLayout>;
