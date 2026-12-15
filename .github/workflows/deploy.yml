@@ -281,7 +281,7 @@ jobs:
             return 1
           }
           for origin in "$DEPLOYMENT_ORIGIN" "$alias_origin"; do
-            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback; do
               verify_route "$origin" "$route"
             done
           done
@@ -289,7 +289,8 @@ jobs:
 
   deploy:
     needs: [validate]
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && needs.validate.result == 'success'
+    # The lockfile job is skipped on manual production runs; require successful validation explicitly.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && github.repository == 'Digital-Franchise-Manager/digitalfranchisemanager.com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -338,19 +339,82 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - name: Check production configuration and release gate
+        shell: bash
         env:
           AUTH_RELEASE_APPROVED: ${{ vars.AUTH_RELEASE_APPROVED }}
         run: |
+          set -euo pipefail
           test "$AUTH_RELEASE_APPROVED" = true
-          node --input-type=module -e 'const u=new URL(process.env.VITE_SUPABASE_URL);if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash||!process.env.VITE_SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_"))process.exit(1)'
           test -f security/profile_completion.sql
+          node --input-type=module -e '
+            const key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+            const u=new URL(process.env.VITE_SUPABASE_URL);
+            const productionRef="cohwbhtgqsyofvnhkqby";
+            if(u.origin!=="https://"+productionRef+".supabase.co"||u.pathname!=="/"||u.username||u.password||u.search||u.hash||!key?.startsWith("sb_publishable_"))throw new Error("The approved production Supabase project and publishable key are required");
+            const response=await fetch(new URL("/auth/v1/settings",u),{headers:{apikey:key},signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw new Error("Production Auth connectivity check failed: "+response.status);
+            const settings=await response.json();
+            if(settings.external?.email!==true||settings.external?.anonymous_users===true||settings.disable_signup===true)throw new Error("Required production Auth providers are not configured");
+            console.log("Approved production Auth endpoint reachable; email provider enabled");
+          '
       - run: npm ci
+      - run: npm test
       - run: npm run build
+      - run: npm audit --audit-level=low
+      - name: Check production build output
+        run: test -s dist/index.html
       - name: Direct upload to Cloudflare Pages
+        id: production_upload
+        shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=main
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          revision="$(git rev-parse HEAD)"
+          [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
+          deployment_log="$(mktemp)"
+          trap 'rm -f "$deployment_log"' EXIT
+          NO_COLOR=1 npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=main --commit-hash="$revision" 2>&1 | tee "$deployment_log"
+          mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
+          test "${#origins[@]}" -le 1
+          if [[ "${#origins[@]}" -eq 1 ]]; then
+            echo "origin=${origins[0]}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify production routes match the built application
+        shell: bash
+        env:
+          DEPLOYMENT_ORIGIN: ${{ steps.production_upload.outputs.origin }}
+        run: |
+          set -euo pipefail
+          stable_origin=https://digitalfranchisemanager.pages.dev
+          origins=()
+          if [[ -n "$DEPLOYMENT_ORIGIN" ]]; then
+            [[ "$DEPLOYMENT_ORIGIN" =~ ^https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev$ ]]
+            origins+=("$DEPLOYMENT_ORIGIN")
+          fi
+          origins+=("$stable_origin")
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          verify_route() {
+            local origin="$1" route="$2" attempt
+            for attempt in 1 2 3 4 5 6 7 8; do
+              if curl --fail --silent --show-error --max-time 15 --proto '=https' \
+                  -H 'Cache-Control: no-cache' --output "$response" "$origin$route" && cmp -s dist/index.html "$response"; then
+                echo "Verified $origin$route"
+                return 0
+              fi
+              echo "Attempt $attempt/8: production route not yet serving the expected build"
+              if [[ "$attempt" -lt 8 ]]; then sleep 5; fi
+            done
+            echo "::error::Production route did not match the verified build: $origin$route"
+            return 1
+          }
+          for origin in "${origins[@]}"; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback; do
+              verify_route "$origin" "$route"
+            done
+          done
+          echo "Production Pages routes served the verified build; custom domain activation is a separate release step"
