@@ -229,6 +229,7 @@ jobs:
       - name: Check preview build output
         run: test -s dist/index.html
       - name: Upload only to the Cloudflare preview branch
+        id: preview_upload
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
@@ -239,10 +240,17 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           revision="$(git rev-parse HEAD)"
           [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
-          npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision"
+          deployment_log="$(mktemp)"
+          trap 'rm -f "$deployment_log"' EXIT
+          NO_COLOR=1 npm exec --offline -- wrangler pages deploy dist --project-name=digitalfranchisemanager --branch=feature/direct-pages-deployment --commit-hash="$revision" 2>&1 | tee "$deployment_log"
+          # Accept exactly one unique deployment origin from the successful Wrangler output.
+          mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
+          test "${#origins[@]}" -eq 1
+          echo "origin=${origins[0]}" >> "$GITHUB_OUTPUT"
       - name: Verify deployed preview routes match the built application
         shell: bash
         env:
+          DEPLOYMENT_ORIGIN: ${{ steps.preview_upload.outputs.origin }}
           ACCESS_ID: ${{ secrets.PREVIEW_ACCESS_CLIENT_ID }}
           ACCESS_SECRET: ${{ secrets.PREVIEW_ACCESS_CLIENT_SECRET }}
         run: |
@@ -252,11 +260,32 @@ jobs:
             test -n "$ACCESS_ID" && test -n "$ACCESS_SECRET"
             headers=(-H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET")
           fi
-          origin=https://feature-direct-pages-deploym.digitalfranchisemanager.pages.dev
-          for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password; do
-            cmp dist/index.html <(curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 20 "${headers[@]}" "$origin$route")
+          [[ "$DEPLOYMENT_ORIGIN" =~ ^https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev$ ]]
+          alias_origin=https://feature-direct-pages-deploym.digitalfranchisemanager.pages.dev
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          # Retry both HTTP failures and stale HTML, but never accept a mismatch.
+          verify_route() {
+            local origin="$1" route="$2" attempt
+            for attempt in 1 2 3 4 5 6 7 8; do
+              if curl --fail --silent --show-error --max-time 15 --proto '=https' \
+                  -H 'Cache-Control: no-cache' "${headers[@]}" \
+                  --output "$response" "$origin$route" && cmp -s dist/index.html "$response"; then
+                echo "Verified $origin$route"
+                return 0
+              fi
+              echo "Attempt $attempt/8: $origin$route not yet serving the expected build"
+              if [[ "$attempt" -lt 8 ]]; then sleep 5; fi
+            done
+            echo "::error::Preview route did not match the verified build: $origin$route"
+            return 1
+          }
+          for origin in "$DEPLOYMENT_ORIGIN" "$alias_origin"; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password; do
+              verify_route "$origin" "$route"
+            done
           done
-          echo "Preview routes served the verified build"
+          echo "Unique deployment and stable preview routes served the verified build"
 
   deploy:
     needs: [validate]
