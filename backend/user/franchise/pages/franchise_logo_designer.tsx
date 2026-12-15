@@ -4,7 +4,7 @@ import {loadStep,type Franchise} from '../services/franchise_service';
 import {logoState,designState,saveDesign,restartDesign,trialConcept} from '../services/logo_service';
 import {defaultBrief,normalizeBrief,validBrief,usesMascot,usesText,logoTypes,crestShapes,personalities,details,typographyChoices,remainingImages,type DesignBrief} from '../services/design_questionnaire';
 import {composePreview,exportPreview,packageDimensions} from '../services/logo_compositor';
-import {concepts,type DesignIdentity} from '../services/logo_design_engine';
+import {concepts,designPlans,type DesignIdentity} from '../services/logo_design_engine';
 import {reviewCriteria} from '../services/logo_quality_controller';
 import {go,paths} from '../../credentials/security/auth_guard';
 const names:Record<DesignBrief['logo_type'],string>={'mascot-wordmark':'Mascot + Wordmark','lettermark':'Lettermark','wordmark':'Wordmark','mascot':'Mascot Emblem','minimalist':'Minimalist'};
@@ -18,15 +18,16 @@ export function FranchiseLogoDesigner(){
  async function generate(){
   if(!f||used>=3||!available)return;
   const brief=normalizeBrief(b);if(!validBrief(brief))throw new Error('Complete the required design questions.');
+  designPlans(f as DesignIdentity,brief);
   await saveDesign(brief);setMessage('');
-  try{const result=await trialConcept();const canvas=await composePreview({...f,tertiary_colour:f.tertiary_colour??null,accent_colour:f.accent_colour??null} as DesignIdentity,brief,result.slot-1,result.image);setSamples(prev=>[...prev,{slot:result.slot,url:canvas.toDataURL('image/png'),canvas}]);setMessage('Concept '+result.slot+' generated.');}
+  try{const result=await trialConcept();const canvas=await composePreview({...f,tertiary_colour:f.tertiary_colour??null,accent_colour:f.accent_colour??null} as DesignIdentity,brief,result.slot-1);setSamples(prev=>[...prev,{slot:result.slot,url:canvas.toDataURL('image/png'),canvas}]);setMessage('Concept '+result.slot+' generated.');}
   finally{setUsed((await designState()).used);}
  }
  async function restart(){if(!confirm)throw new Error('Confirm the restart first.');if(await restartDesign()!==true)throw new Error('Restart failed.');go(paths.identity);}
- return <AuthLayout title="DFM AI Logo Designer" subtitle={f?f.primary_name+' '+f.secondary_name:'Create your franchise identity.'}>
+ return <AuthLayout title="DFM Logo Designer" subtitle={f?f.primary_name+' '+f.secondary_name:'Create your franchise identity.'}>
  {ready&&f&&<>
- <p className="hint">Three generations maximum per setup. Keep earlier concepts and compare them. Failed generation requests also consume a slot.</p>
- {!available&&<p className="feedback error">Free AI generation is not configured yet. You can complete and save your questionnaire. Official logo approval is not available during the design trial.</p>}
+ <p className="hint">Internal procedural artwork preview: dolphin mascots and text-only marks are currently supported. Three generations maximum per setup. Keep earlier concepts and compare them. Failed generation requests also consume a slot.</p>
+ {!available&&<p className="feedback error">Internal design preview is not configured yet. You can complete and save your questionnaire. Official logo approval is not available during the design trial.</p>}
  <fieldset className="design-section"><legend>Franchise identity</legend><strong>{f.primary_name} {f.secondary_name}</strong><span className="hint">Abbreviation: {f.abbreviation}</span>{fields.map(([key,label])=><div key={key} className="colour-row"><span>{label}</span><span>{f[key]??'Not selected'}{f[key]&&<span aria-hidden="true" style={{display:'inline-block',width:20,height:20,verticalAlign:'middle',marginLeft:8,background:f[key],border:'1px solid #889'}}/>}</span></div>)}</fieldset>
  <fieldset disabled={task.busy||used>0} className="design-section"><legend>Logo type and crest</legend><label htmlFor="logo-type">What type of logo?</label><select id="logo-type" value={b.logo_type} onChange={e=>field('logo_type',e.target.value as DesignBrief['logo_type'])}>{logoTypes.map(x=><option value={x} key={x}>{names[x]}</option>)}</select><label htmlFor="crest">Would you like a crest?</label><select id="crest" value={b.crest?'yes':'no'} onChange={e=>setB(v=>({...v,crest:e.target.value==='yes',crest_shape:e.target.value==='yes'?'automatic':null}))}><option value="no">No</option><option value="yes">Yes</option></select>
  {b.crest&&<><label htmlFor="crest-shape">Crest shape</label><select id="crest-shape" value={b.crest_shape??'automatic'} onChange={e=>field('crest_shape',e.target.value as DesignBrief['crest_shape'])}>{crestShapes.map(x=><option key={x} value={x}>{x==='automatic'?'AI Choice':x[0].toUpperCase()+x.slice(1)}</option>)}</select></>}</fieldset>
