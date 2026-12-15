@@ -165,6 +165,7 @@ jobs:
     env:
       VITE_SUPABASE_URL: ${{ vars.PREVIEW_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PREVIEW_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SMS_MFA_ENABLED: ${{ vars.SMS_MFA_ENABLED }}
       PREVIEW_SUPABASE_PROJECT_REF: ${{ vars.PREVIEW_SUPABASE_PROJECT_REF }}
     steps:
       - name: Check out verified Git revision (SHA-256 compatible)
@@ -281,7 +282,7 @@ jobs:
             return 1
           }
           for origin in "$DEPLOYMENT_ORIGIN" "$alias_origin"; do
-            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/review /franchise; do
               verify_route "$origin" "$route"
             done
           done
@@ -300,6 +301,7 @@ jobs:
     env:
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SMS_MFA_ENABLED: ${{ vars.SMS_MFA_ENABLED }}
     steps:
       - name: Check out verified Git revision (SHA-256 compatible)
         shell: bash
@@ -342,9 +344,13 @@ jobs:
         shell: bash
         env:
           AUTH_RELEASE_APPROVED: ${{ vars.AUTH_RELEASE_APPROVED }}
+          FRANCHISE_RELEASE_APPROVED: ${{ vars.FRANCHISE_RELEASE_APPROVED }}
         run: |
           set -euo pipefail
           test "$AUTH_RELEASE_APPROVED" = true
+          test "$FRANCHISE_RELEASE_APPROVED" = true
+          test -f security/franchise_onboarding.sql
+          test -f security/logo_storage.sql
           test -f security/profile_completion.sql
           node --input-type=module -e '
             const key=process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -413,7 +419,7 @@ jobs:
             return 1
           }
           for origin in "${origins[@]}"; do
-            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback; do
+            for route in / /auth/login /auth/register /auth/recovery /auth/verify /auth/mfa /auth/change-password /auth/account /auth/complete-profile /auth/google/callback /onboarding/security /onboarding/franchise /onboarding/colours /onboarding/logo /onboarding/review /franchise; do
               verify_route "$origin" "$route"
             done
           done
