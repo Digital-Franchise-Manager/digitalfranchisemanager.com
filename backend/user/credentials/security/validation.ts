@@ -1,10 +1,15 @@
+// Match the configured Supabase lower/upper/digit/symbol password policy.
+const passwordSymbols = "!@#$%^&*()_+-=[]{};'\\:\"|<>?,./`~";
 export const passwordPolicy = (value: string) => ({
   length: Array.from(value).length >= 8,
-  character: /[0-9\p{P}\p{S}]/u.test(value),
+  lowercase: /[a-z]/.test(value),
+  uppercase: /[A-Z]/.test(value),
+  digit: /[0-9]/.test(value),
+  symbol: Array.from(value).some(char => passwordSymbols.includes(char)),
 });
 export function passwordError(value: string, confirmation: string): string {
   const rules = passwordPolicy(value);
-  if (!rules.length || !rules.character) return 'Use at least 8 characters, including a number or special character.';
+  if (!Object.values(rules).every(Boolean)) return 'Use at least 8 characters, including uppercase and lowercase letters, a number and a supported special character.';
   if (value !== confirmation) return 'Passwords do not match.';
   return '';
 }

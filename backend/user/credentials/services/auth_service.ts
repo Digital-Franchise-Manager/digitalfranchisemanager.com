@@ -120,12 +120,17 @@ export async function cancelEnrolment(id: string) {
   const { error } = await auth().mfa.unenroll({ factorId: id });
   if (error) throw new Error('Unable to cancel setup. Please try again.');
 }
-async function updatePassword(password: string, confirmation: string) {
+async function updatePassword(password: string, confirmation: string, currentPassword?: string) {
   const invalid = passwordError(password, confirmation);
   if (invalid) throw new Error(invalid);
   await requireReady();
-  const { error } = await auth().updateUser({ password });
-  if (error) throw new Error('Password could not be changed. Check your password requirements or request a fresh recovery link.');
+  // The provider validates current_password for ordinary changes; genuine recovery sessions are exempt.
+  const { error } = await auth().updateUser(currentPassword === undefined ? { password } : { password, current_password: currentPassword });
+  if (error) {
+    if (error.code === 'current_password_mismatch' || error.code === 'current_password_required') throw new Error('Current password could not be verified. Enter it again or request password recovery.');
+    if (error.code === 'reauthentication_needed') throw new Error('Your session is no longer recent. Sign in again or request a fresh recovery link.');
+    throw new Error('Password could not be changed. Check your password requirements or request a fresh recovery link.');
+  }
 }
 export async function resetPassword(password: string, confirmation: string) {
   const user = await verifiedUser();
@@ -142,9 +147,11 @@ export async function reauthenticate(currentPassword: string) {
   if (error || data.user?.id !== user.id) throw new Error('Current password could not be verified.');
   return needsMfa();
 }
-export async function changePassword(password: string, confirmation: string) {
-  await requireCompletedProfile();
-  await updatePassword(password, confirmation);
+export async function changePassword(password: string, confirmation: string, currentPassword: string) {
+  const user = await requireCompletedProfile();
+  if (hasGoogleIdentity(user) && !hasEmailIdentity(user)) throw new Error('Manage your Google password through Google.');
+  if (!currentPassword) throw new Error('Enter your current password.');
+  await updatePassword(password, confirmation, currentPassword);
   await signOut();
 }
 

@@ -1,16 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { passwordError, passwordPolicy, registrationError, validCode, emailValid, profileError, profileFromMetadata, type Registration } from '../security/validation.ts';
-test('eight characters and one number OR special character', () => {
-  for (const p of ['Password1', 'Password!', 'Password1!', '12345678', 'aaaaaaa!']) assert.equal(passwordError(p,p), '');
-  for (const p of ['Password','Pass123','abcdefg!'.slice(0,7),'abcdefgh','        ']) assert.notEqual(passwordError(p,p), '');
-  assert.equal(passwordPolicy('aaaaaaa ').character,false);
+test('eight characters and all four required character classes', () => {
+  for (const p of ['Password1!', 'Abcdef1@', 'Abcdef1~', 'Abcdef1\\']) assert.equal(passwordError(p,p), '');
+  for (const p of ['Password1','Password!','password1!','PASSWORD1!','Pass1!','12345678','abcdefgh','Abcdef1 ','Abcdef1🙂','        ']) assert.notEqual(passwordError(p,p), '');
+  assert.deepEqual(passwordPolicy('Abcdef1!'), {length:true,lowercase:true,uppercase:true,digit:true,symbol:true});
+  assert.equal(passwordPolicy('Abcdef1 ').symbol,false);
 });
 test('confirmation must match without trimming', () => {
-  assert.notEqual(passwordError('Password1','Password1 '),'');
+  assert.notEqual(passwordError('Password1!','Password1! '),'');
 });
 test('all six registration fields required; postcode stays a string', () => {
-  const valid: Registration = {firstName:'Sam',lastName:'Example',email:'sam@example.com',password:'Password1',confirmation:'Password1',postcode:'0800'};
+  const valid: Registration = {firstName:'Sam',lastName:'Example',email:'sam@example.com',password:'Password1!',confirmation:'Password1!',postcode:'0800'};
   assert.equal(registrationError(valid),'');
   for (const key of Object.keys(valid) as (keyof Registration)[]) assert.notEqual(registrationError({...valid,[key]:''}),'');
   assert.notEqual(registrationError({...valid,postcode:'   '}),'');

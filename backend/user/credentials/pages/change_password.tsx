@@ -27,8 +27,12 @@ export function ChangePassword() {
     </form>}
     {stage === 'mfa' && <MfaChallenge onVerified={() => setStage('new')} />}
     {stage === 'new' && <form onSubmit={e => task.submit(e, async () => {
-      await changePassword(password, confirmation); setPassword(''); setConfirmation(''); setStage('done');
+      try {
+        await changePassword(password, confirmation, current);
+        setPassword(''); setConfirmation(''); setStage('done');
+      } finally { setCurrent(''); }
     })}>
+      <PasswordInput label="Confirm current password" value={current} onChange={setCurrent} autoComplete="current-password" />
       <PasswordInput label="New password" value={password} onChange={setPassword} showRules />
       <PasswordInput label="Confirm new password" value={confirmation} onChange={setConfirmation} />
       <button disabled={task.busy}>Change password</button>
