@@ -40,7 +40,7 @@ export function buildSportsFlux2Prompt(f:DesignIdentity,b:DesignBrief,conceptInd
  if(b.logo_type==="lettermark-numerical"){
   const mark=b.lettering_type==="abbreviation"?f.abbreviation:b.lettering_type==="initials"?(f.primary_name.slice(0,1)+f.secondary_name.slice(0,1)).toUpperCase():"";
   if(mark)wording.push("lettering exactly: "+safeText(mark,12));
-  if(b.lettering_type==="numerical")wording.push(b.extra_wording&&/^\\d{1,4}$/.test(b.extra_wording.trim())?"numeral exactly: "+b.extra_wording.trim():"create a numeral-led emblem but do not invent a specific franchise number");
+  if(b.lettering_type==="numerical")wording.push(b.extra_wording&&/^\d{1,4}$/.test(b.extra_wording.trim())?"numeral exactly: "+b.extra_wording.trim():"create a numeral-led emblem but do not invent a specific franchise number");
  }
  if(b.extra_wording)wording.push("additional wording exactly: "+safeText(b.extra_wording,36));
  const crest=b.logo_type==="crested"?"Crest silhouette: "+(b.crest_shape??"classic-shield")+". ":"";
