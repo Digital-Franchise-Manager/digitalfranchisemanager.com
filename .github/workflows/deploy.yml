@@ -2,7 +2,7 @@ name: DFM authentication build and Pages deployment
 
 on:
   push:
-    branches: [feature/direct-pages-deployment, main]
+    branches: [feature/direct-pages-deployment, dfm-preview-recovery-20261216, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -303,7 +303,7 @@ jobs:
     name: Cloudflare Preview — shared authorised Supabase project
     needs: [validate]
     # Manual opt-in only. Explicitly exclude the production dispatch input.
-    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.preview && !inputs.deploy && github.ref == 'refs/heads/main' && github.repository == 'Digital-Franchise-Manager/digitalfranchisemanager.com' }}
+    if: ${{ !cancelled() && needs.validate.result == 'success' && ((github.event_name == 'workflow_dispatch' && inputs.preview && !inputs.deploy && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/dfm-preview-recovery-20261216')) && github.repository == 'Digital-Franchise-Manager/digitalfranchisemanager.com' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: preview
