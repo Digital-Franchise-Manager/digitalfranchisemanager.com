@@ -1,4 +1,4 @@
-import type { Holding } from './types.ts';
+import type { Holding } from './engine.ts';
 
 export type FacilityCapability =
  | 'squad_preparation' | 'lineup_planning' | 'player_performance_analysis' | 'historical_performance_reports'
