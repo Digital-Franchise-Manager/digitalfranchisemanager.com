@@ -17,7 +17,7 @@ async function rpc<T>(name:string,body:Record<string,unknown>={}):Promise<T>{
   if(!response.ok)throw new Error('Franchise management is not available yet. The reviewed gameplay database migration must be applied first.');
   return await response.json() as T;
 }
-export async function loadManagementState(){await rpc<ManagementState>('dfm_franchise_settle_weekly_finance');return rpc<ManagementState>('dfm_franchise_hq_state');}
+export async function loadManagementState(){await rpc<ManagementState>('dfm_franchise_hq_state');await rpc<ManagementState>('dfm_franchise_settle_weekly_finance');return rpc<ManagementState>('dfm_franchise_hq_state');}
 export const purchaseManagementItem=(itemKey:string)=>rpc<ManagementState>('dfm_franchise_purchase',{p_item_key:itemKey});
 export const upgradeManagementItem=(itemKey:string)=>rpc<ManagementState>('dfm_franchise_upgrade',{p_item_key:itemKey});
 export const hireFranchiseStaff=(roleKey:string)=>rpc<ManagementState>('dfm_franchise_hire_staff',{p_role_key:roleKey});
