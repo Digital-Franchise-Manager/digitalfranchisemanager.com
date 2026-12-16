@@ -36,7 +36,7 @@ test('deterministic logo package dimensions and PNG codec',async()=>{
 });
 test('logo prompts use approved identity, high-quality constraints and no futuristic option',()=>{
   const prompt=buildPrompt({primary_name:'Coastal',secondary_name:'Krakens',abbreviation:'CKR',primary_colour:'#00FFFF',secondary_colour:'#001133',tertiary_colour:null,accent_colour:'#00FF00'},'modern-sporting','');
-  assert.match(prompt,/Coastal/);assert.match(prompt,/Krakens/);assert.match(prompt,/#00FFFF/);assert.match(prompt,/EXACT spelling/);assert.match(prompt,/No generic clipart/);
+  assert.match(prompt,/Coastal/);assert.match(prompt,/Krakens/);assert.match(prompt,/#00FFFF/);assert.match(prompt,/EXACT spelling/);assert.match(prompt,/No generic clipart/);assert.match(prompt,/uniform pure-white background/);
 });
 
 import {nextFranchiseStep,type Franchise} from '../services/franchise_service.ts';
@@ -97,7 +97,7 @@ test('logo modes produce appropriate wording and retain mascot planning',()=>{
  const f={primary_name:'Biripi',secondary_name:'Dolphins',abbreviation:'BDOL',primary_colour:'#00E5FF',secondary_colour:'#FF007F',tertiary_colour:'#C0C0C0',accent_colour:'#000000'};
  const b={...defaultBrief('Fierce bottlenose dolphin'),extra_wording:'EST.2019'};
  const plans=designPlans(f,b);assert.equal(new Set(plans.map(p=>p.angle)).size,3);assert.ok(mascotLayers(f,b,0).length>5);
- assert.throws(()=>designPlans({...f,secondary_name:'Tigers'},{...b,mascot:'Tiger'}));
+ assert.doesNotThrow(()=>designPlans({...f,secondary_name:'Tigers'},{...b,mascot:'Tiger'}));
  assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'mascot-typography'})),['Biripi','Dolphins','EST.2019']);
  assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'abbreviation'})),['BDOL','EST.2019']);
  assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'initials'})),['BD','EST.2019']);
