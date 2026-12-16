@@ -1,4 +1,4 @@
-import {validBrief,usesMascot,type DesignBrief} from './design_questionnaire.ts';
+import {validBrief,usesMascot,usesText,type DesignBrief} from './design_questionnaire.ts';
 import {identityError,coloursError,type FranchiseIdentity,type FranchiseColours} from '../security/validation.ts';
 export type DesignIdentity=FranchiseIdentity&FranchiseColours;
 export const concepts=[{name:'Signature',angle:-12},{name:'Dynamic',angle:-28},{name:'Heritage',angle:8}] as const;
