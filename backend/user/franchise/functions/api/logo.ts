@@ -168,11 +168,11 @@ export function buildPrompt(f:Pick<Draft,'primary_name'|'secondary_name'|'abbrev
 async function generateTrial(env:Env,user:{id:string;aal:string},input:Record<string,unknown>){
  if(!trialEnabled(env)||!env.AI)throw new PublicError('AI logo generation is not enabled in this preview environment.',503);
  const f=await draft(env,user.id);
- assert(input.brief!==null&&typeof input.brief==='object'&&!Array.isArray(input.brief),'Complete the design questionnaire.');
- const brief=normalizeBrief(input.brief as DesignBrief);
- assert(validBrief(brief),'The design questionnaire contains invalid selections.');
- const r=await rpc(env,'dfm_design_reserve',{p_user:user.id,p_aal:user.aal}) as {slot:number};
+ const r=await rpc(env,'dfm_design_reserve',{p_user:user.id,p_aal:user.aal}) as {slot:number;brief:unknown};
  assert(Number.isInteger(r.slot)&&r.slot>=1&&r.slot<=3,'Invalid design reservation.');
+ assert(r.brief!==null&&typeof r.brief==='object'&&!Array.isArray(r.brief),'Save a valid design questionnaire first.');
+ const brief=normalizeBrief(r.brief as DesignBrief);
+ assert(validBrief(brief),'The saved design questionnaire contains invalid selections.');
  const prompt=buildSportsFlux2Prompt(f as DesignIdentity,brief,r.slot-1);
  const seed=crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
  const form=new FormData();
