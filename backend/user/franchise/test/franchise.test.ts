@@ -70,7 +70,7 @@ test('exactly three distinct starter ground layouts and valid saved selection',(
 });
 
 import {defaultBrief,validBrief,normalizeBrief,remainingImages,maxImages,logoTypes,letteringTypes,crestShapes} from '../services/design_questionnaire.ts';
-import {designPlans,mascotLayers} from '../services/logo_design_engine.ts';
+import {designPlans,mascotLayers,buildSportsFlux2Prompt} from '../services/logo_design_engine.ts';
 import {crestPath,wording} from '../services/logo_compositor.ts';
 import {canApproveFinal} from '../services/logo_quality_controller.ts';
 test('seven logo directions and conditional lettermark choices',()=>{
@@ -102,5 +102,18 @@ test('logo modes produce appropriate wording and retain mascot planning',()=>{
  assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'abbreviation'})),['BDOL','EST.2019']);
  assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'initials'})),['BD','EST.2019']);
  assert.equal(crestPath(normalizeBrief(b),0),null);
+});
+test('FLUX.2 prompt adapts every DFM logo direction and concept variation',()=>{
+ const f={primary_name:'Biripi',secondary_name:'Dolphins',abbreviation:'BDOL',primary_colour:'#00E5FF',secondary_colour:'#FF007F',tertiary_colour:'#C0C0C0',accent_colour:'#000000'};
+ const mascot=normalizeBrief({...defaultBrief('Fierce bottlenose dolphin'),logo_type:'mascot-typography',direction:'strong aggressive pose'});
+ const a=buildSportsFlux2Prompt(f,mascot,0),b=buildSportsFlux2Prompt(f,mascot,1),c=buildSportsFlux2Prompt(f,mascot,2);
+ assert.match(a,/Biripi/);assert.match(a,/Dolphins/);assert.match(a,/#00E5FF/);assert.match(a,/Fierce bottlenose dolphin/);
+ assert.notEqual(a,b);assert.notEqual(b,c);
+ const crest=normalizeBrief({...defaultBrief(''),logo_type:'crested',crest_shape:'diamond'});
+ assert.match(buildSportsFlux2Prompt(f,crest),/diamond/);
+ const mark=normalizeBrief({...defaultBrief(''),logo_type:'lettermark-numerical',lettering_type:'initials'});
+ assert.match(buildSportsFlux2Prompt(f,mark),/BD/);
+ const minimal=normalizeBrief({...defaultBrief(''),logo_type:'minimalist'});
+ assert.match(buildSportsFlux2Prompt(f,minimal),/Do not include words/);
 });
 test('browser previews cannot authorize official branding',()=>{assert.equal(canApproveFinal(false,true),false);assert.equal(canApproveFinal(true,false),false);});
