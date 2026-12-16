@@ -66,7 +66,7 @@ export function App() {
     case paths.logo: return <FranchiseLogoDesigner />;
     case paths.homeGround: return <HomeGroundSelection />;
     case paths.review: return <FranchiseReview />;
-    case paths.dashboard: case paths.field: case paths.classic: case paths.draft: case paths.clubhouse: case paths.carpark: return <FranchiseHQ />;
+    case paths.dashboard: case paths.field: case paths.fieldUpgrades: case paths.classic: case paths.draft: case paths.clubhouse: case paths.carpark: return <FranchiseHQ />;
     default: return <AuthLayout title="Page not found"><a className="action" href={paths.login}>Return to login</a></AuthLayout>;
   }
 }
