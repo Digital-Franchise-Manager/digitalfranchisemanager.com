@@ -39,6 +39,24 @@ XP must be awarded by trusted server-side events. Client-side purchases and UI i
 
 A facility is purchased once and its benefits are shared identically by Classic and Draft. Facilities cannot change the real-world performance of an NRL player.
 
+## Clubhouse staff
+
+The initial staffing catalogue uses role-based virtual staff with rank-gated recruitment and recurring AUD weekly salaries. One active staff member can occupy each role at a time; a dismissed role may be rehired later.
+
+| Role | Required rank | Weekly salary |
+|---|---:|---:|
+| Head Coach | 1 | $1,200 |
+| Groundskeeper | 1 | $800 |
+| Assistant Coach | 2 | $1,000 |
+| Medical Manager | 2 | $1,200 |
+| Recruitment Manager | 3 | $1,500 |
+| Finance Manager | 3 | $1,200 |
+| Commercial Manager | 3 | $1,200 |
+| Operations Manager | 4 | $1,800 |
+| Chief Executive | 5 | $3,000 |
+
+Staff salaries are included in weekly operating expenses and deducted once per franchise ISO week. Staff hiring and dismissal are franchise-wide and do not create separate Classic or Draft staff rosters.
+
 ## Commercial assets
 
 | Asset | Required rank | Revenue model |
@@ -76,4 +94,4 @@ The SQL file `database/supabase/sql/franchise/franchise_hq_gameplay.sql` is a re
 
 ## Remaining gameplay integrations
 
-The first release establishes Franchise HQ navigation, the persistent economy, progression, infrastructure catalog and server-authoritative purchase/upgrade rules. It does not claim to implement the full Classic or Draft competition engines, advanced staff contracts/skills/performance progression, real NRL data feeds, automated match-event XP awards, stadium 3D construction or scheduled finance jobs. Basic role-based staff hiring/dismissal and weekly salary expense are included.
+The first release establishes Franchise HQ navigation, the persistent economy, progression, infrastructure catalog, role-based staff hiring/payroll and server-authoritative purchase/upgrade rules. It does not claim to implement the full Classic or Draft competition engines, advanced staff contracts/skills/performance progression, real NRL data feeds, automated match-event XP awards, stadium capacity simulation/3D construction or scheduled finance jobs. Basic role-based staff hiring/dismissal and weekly salary expense are included.
