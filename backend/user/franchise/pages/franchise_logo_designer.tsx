@@ -17,6 +17,18 @@ async function transparentPreview(source:string):Promise<HTMLCanvasElement>{
  const add=(x:number,y:number)=>{const n=y*width+x;if(!seen[n]&&nearWhite(n*4)){seen[n]=1;queue[tail++]=n;}};
  for(let x=0;x<width;x++){add(x,0);add(x,height-1);}for(let y=1;y<height-1;y++){add(0,y);add(width-1,y);}
  while(head<tail){const n=queue[head++],x=n%width,y=(n/width)|0,i=n*4;pixels[i+3]=0;if(x>0)add(x-1,y);if(x+1<width)add(x+1,y);if(y>0)add(x,y-1);if(y+1<height)add(x,y+1);}
+ // Decontaminate one-pixel anti-aliased edges against the white matte to reduce halos.
+ for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
+  const i=(y*width+x)*4;if(pixels[i+3]===0)continue;
+  const touchesTransparent=pixels[i-4+3]===0||pixels[i+4+3]===0||pixels[i-width*4+3]===0||pixels[i+width*4+3]===0;
+  if(!touchesTransparent)continue;
+  const r=pixels[i],g=pixels[i+1],bl=pixels[i+2],minimum=Math.min(r,g,bl);
+  if(minimum<170)continue;
+  const alpha=Math.max(1,Math.min(255,255-minimum));
+  if(alpha<32){pixels[i+3]=0;continue;}
+  for(let channel=0;channel<3;channel++)pixels[i+channel]=Math.max(0,Math.min(255,Math.round((pixels[i+channel]-255+alpha)*255/alpha)));
+  pixels[i+3]=alpha;
+ }
  ctx.putImageData(data,0,0);return canvas;
 }
 export function FranchiseLogoDesigner(){
