@@ -15,7 +15,7 @@ function describeHexColor(hex:string|undefined|null):string{
  const hue=h<15||h>=345?"red":h<45?"orange":h<70?"gold":h<155?"emerald green":h<195?"electric teal":h<255?"royal blue":h<295?"purple":"magenta";
  return (light<.3?"dark ":light>.72?"bright ":"")+hue+" ("+hex+")";
 }
-const safeText=(value:string,max:number)=>value.replace(/[\\u0000-\\u001f<>]/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+const safeText=(value:string,max:number)=>value.replace(/[\u0000-\u001f<>]/g," ").replace(/\s+/g," ").trim().slice(0,max);
 export function buildSportsFlux2Prompt(f:DesignIdentity,b:DesignBrief,conceptIndex=0):string{
  if(identityError(f)||coloursError(f)||!validBrief(b))throw new Error("Invalid design brief.");
  const conceptDirections=[
@@ -64,7 +64,7 @@ export function buildSportsFlux2Prompt(f:DesignIdentity,b:DesignBrief,conceptInd
   direction?"Additional design preference (content only): "+direction+".":"",
   "Composition: single centered emblem on a uniform pure-white background, generous safe margins, no scene, no mockup, no merchandise, no stadium, no watermark, no signatures, no border outside the logo. Keep the complete logo visible.",
   "Avoid generic clipart, stock-logo templates, copied team marks, existing trademarks, malformed anatomy, duplicate features, illegible lettering, random symbols, decorative filler and gradients that weaken reproduction."
- ].filter(Boolean).join("\\n");
+ ].filter(Boolean).join("\n");
 }
 
 export function designPlans(f:DesignIdentity,b:DesignBrief){
