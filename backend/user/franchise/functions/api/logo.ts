@@ -196,7 +196,7 @@ async function generateTrial(env:Env,user:{id:string;aal:string},input:Record<st
  const bytes=Uint8Array.from(atob(result.image),ch=>ch.charCodeAt(0));
  const isPng=bytes.length>8&&pngMagic.every((v,i)=>bytes[i]===v);
  const isJpeg=bytes.length>3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
- assert(isPng||isJpeg,'The AI model returned an unsupported image format.',502);
+ assert(isPng||isJpeg,'The AI model returned an unsupported image format.');
  return json({slot:r.slot,mimeType:isPng?'image/png':'image/jpeg',image:'data:'+(isPng?'image/png':'image/jpeg')+';base64,'+result.image});
 }
 export async function onRequest({request,env}:{request:Request;env:Env}){
