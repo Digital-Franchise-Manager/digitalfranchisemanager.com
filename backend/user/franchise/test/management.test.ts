@@ -33,3 +33,18 @@ test('money uses integer AUD cents and rejects fractional minor units',()=>{
   assert.equal(formatAud(123456),'$1,234.56');
   assert.throws(()=>formatAud(1.5),/integer/);
 });
+
+import {unlockedFacilityCapabilities} from '../management/facility_capabilities.ts';
+test('facility capabilities are franchise-wide and shared across Classic and Draft',()=>{
+ const holdings=[
+  {itemKey:'training_ground',level:2,status:'operational' as const,operationalAt:null},
+  {itemKey:'medical_centre',level:1,status:'under_construction' as const,operationalAt:null},
+  {itemKey:'junior_academy',level:1,status:'operational' as const,operationalAt:null},
+ ];
+ const capabilities=unlockedFacilityCapabilities(holdings);
+ assert.ok(capabilities.includes('squad_preparation'));
+ assert.ok(capabilities.includes('player_performance_analysis'));
+ assert.ok(capabilities.includes('junior_prospect_pathways'));
+ assert.ok(!capabilities.includes('injury_monitoring'));
+ assert.deepEqual(capabilities,unlockedFacilityCapabilities(holdings));
+});
