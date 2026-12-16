@@ -76,4 +76,4 @@ The SQL file `database/supabase/sql/franchise/franchise_hq_gameplay.sql` is a re
 
 ## Remaining gameplay integrations
 
-The first release establishes Franchise HQ navigation, the persistent economy, progression, infrastructure catalog and server-authoritative purchase/upgrade rules. It does not claim to implement the full Classic or Draft competition engines, staff contracts/payroll, real NRL data feeds, automated match-event XP awards, stadium 3D construction or scheduled finance jobs. Those require their own domain implementations and acceptance tests.
+The first release establishes Franchise HQ navigation, the persistent economy, progression, infrastructure catalog and server-authoritative purchase/upgrade rules. It does not claim to implement the full Classic or Draft competition engines, advanced staff contracts/skills/performance progression, real NRL data feeds, automated match-event XP awards, stadium 3D construction or scheduled finance jobs. Basic role-based staff hiring/dismissal and weekly salary expense are included.
