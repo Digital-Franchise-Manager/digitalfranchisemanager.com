@@ -4,7 +4,7 @@ export type StaffMember={id:string;franchiseId:FranchiseId;name:string;role:Staf
 export function validateStaffMember(staff:StaffMember):void{
  assertNonEmpty(staff.name,"staff name",100);assertNonNegativeInteger(staff.experience,"staff experience");assertNonNegativeInteger(staff.skillRating,"staff skill rating");assertMoney(staff.salary,"staff salary");
  if(staff.skillRating>100)throw new Error("Staff skill rating cannot exceed 100.");
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(staff.contractStarts)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(staff.contractEnds)||staff.contractEnds<staff.contractStarts)throw new Error("Staff contract dates are invalid.");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(staff.contractStarts)||!/^\d{4}-\d{2}-\d{2}$/.test(staff.contractEnds)||staff.contractEnds<staff.contractStarts)throw new Error("Staff contract dates are invalid.");
 }
 export function annualStaffPayroll(staff:StaffMember[]):Money{
  const amountMinor=staff.filter(s=>s.active).reduce((sum,s)=>sum+s.salary.amountMinor,0);
