@@ -11,6 +11,10 @@ on:
         description: "Publish validated main to production (requires configured production environment)"
         type: boolean
         default: false
+      preview:
+        description: "Deploy validated main to the isolated Cloudflare Pages Preview environment only"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -295,6 +299,73 @@ jobs:
           done
           echo "Unique deployment and stable preview routes served the verified build"
 
+  preview_shared_supabase:
+    name: Cloudflare Preview — shared authorised Supabase project
+    needs: [validate]
+    # Manual opt-in only. Explicitly exclude the production dispatch input.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.preview && !inputs.deploy && github.ref == 'refs/heads/main' && github.repository == 'Digital-Franchise-Manager/digitalfranchisemanager.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: preview
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend/user/credentials
+    steps:
+      - name: Check out the exact validated main revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install, test, build and audit
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          npm run build
+          npm audit --audit-level=low
+          test -s dist/index.html
+      - name: Upload to a non-production Cloudflare Pages branch
+        id: preview_upload
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          revision="$(git rev-parse HEAD)"
+          [[ "$revision" =~ ^[0-9a-f]{64}$ || "$revision" =~ ^[0-9a-f]{40}$ ]]
+          deployment_log="$(mktemp)"
+          trap 'rm -f "$deployment_log"' EXIT
+          (cd ../franchise && NO_COLOR=1 ../credentials/node_modules/.bin/wrangler pages deploy ../credentials/dist --project-name=digitalfranchisemanager --branch=dfm-preview-shared-supabase --commit-hash="$revision") 2>&1 | tee "$deployment_log"
+          mapfile -t origins < <(grep -oE 'https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev' "$deployment_log" | sort -u)
+          test "${#origins[@]}" -eq 1
+          echo "origin=${origins[0]}" >> "$GITHUB_OUTPUT"
+      - name: Verify the isolated Preview deployment serves the validated build
+        shell: bash
+        env:
+          DEPLOYMENT_ORIGIN: ${{ steps.preview_upload.outputs.origin }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOYMENT_ORIGIN" =~ ^https://[0-9a-f]{8}\.digitalfranchisemanager\.pages\.dev$ ]]
+          response="$(mktemp)"
+          trap 'rm -f "$response"' EXIT
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl --fail --silent --show-error --max-time 15 --proto '=https' -H 'Cache-Control: no-cache' --output "$response" "$DEPLOYMENT_ORIGIN/" && cmp -s dist/index.html "$response"; then
+              echo "Preview deployment serves the exact validated build."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 8 ]]; then sleep 5; fi
+          done
+          echo "::error::Preview deployment did not serve the validated build."
+          exit 1
   deploy:
     needs: [validate]
     # The lockfile job is skipped on manual production runs; require successful validation explicitly.
