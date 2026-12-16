@@ -107,7 +107,7 @@ create table public.dfm_franchise_ledger (
 
 create function public.dfm_franchise_opening_balance() returns trigger
 language plpgsql security definer set search_path=''
-as $
+as $function$
 begin
  if new.balance_minor>0 then
   insert into public.dfm_franchise_ledger(user_id,entry_type,amount_minor,description,source_key,source_ref)
@@ -116,7 +116,7 @@ begin
  end if;
  return new;
 end;
-$;
+$function$;
 revoke all on function public.dfm_franchise_opening_balance() from public,anon,authenticated;
 create trigger dfm_franchise_opening_balance_after_insert
  after insert on public.dfm_franchise_progress
@@ -304,7 +304,7 @@ $$;
 
 create function public.dfm_franchise_hire_staff(p_role_key text) returns jsonb
 language plpgsql security definer set search_path=''
-as $
+as $function$
 declare uid uuid:=auth.uid(); p public.dfm_franchise_progress; r public.dfm_franchise_staff_roles;
 begin
  if uid is null or not public.dfm_franchise_access(uid,auth.jwt()->>'aal') then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -317,11 +317,11 @@ begin
  insert into public.dfm_franchise_staff(user_id,role_key,status) values(uid,p_role_key,'active');
  return public.dfm_franchise_hq_state();
 end;
-$;
+$function$;
 
 create function public.dfm_franchise_dismiss_staff(p_role_key text) returns jsonb
 language plpgsql security definer set search_path=''
-as $
+as $function$
 declare uid uuid:=auth.uid();
 begin
  if uid is null or not public.dfm_franchise_access(uid,auth.jwt()->>'aal') then raise exception 'Authentication required' using errcode='42501'; end if;
@@ -330,7 +330,7 @@ begin
  if not found then raise exception 'No active staff member found for this role.'; end if;
  return public.dfm_franchise_hq_state();
 end;
-$;
+$function$;
 
 create function public.dfm_franchise_award_experience(p_user_id uuid,p_event_key text,p_source_ref text,p_experience integer) returns void
 language plpgsql security definer set search_path=''
