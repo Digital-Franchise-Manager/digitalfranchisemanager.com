@@ -4,10 +4,8 @@ export type DesignIdentity=FranchiseIdentity&FranchiseColours;
 export const concepts=[{name:'Signature',angle:-12},{name:'Dynamic',angle:-28},{name:'Heritage',angle:8}] as const;
 export function designPlans(f:DesignIdentity,b:DesignBrief){
  if(identityError(f)||coloursError(f)||!validBrief(b))throw new Error('Invalid design brief.');
- const subject=(b.mascot+' '+f.secondary_name).toLowerCase();
- const supported=/\bdolphins?\b/.test(subject);
- if(usesMascot(b.logo_type)&&!supported)throw new Error('This internal engine currently supports dolphin mascots only. Other mascots require additional illustration modules.');
- return concepts.map((c,index)=>({index,name:c.name,angle:c.angle,requiresArtwork:usesMascot(b.logo_type),subject:supported?'dolphin':'none'}));
+ const subject=(b.mascot+' '+f.secondary_name).trim();
+ return concepts.map((c,index)=>({index,name:c.name,angle:c.angle,requiresArtwork:usesMascot(b.logo_type),subject:usesMascot(b.logo_type)?subject:'none'}));
 }
 export function mascotLayers(f:DesignIdentity,b:DesignBrief,index:number){
  const plan=designPlans(f,b)[index];if(!plan||!plan.requiresArtwork)return [];
