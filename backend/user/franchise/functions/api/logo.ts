@@ -157,7 +157,7 @@ async function list(env:Env,uid:string){
 }
 export function buildPrompt(f:Pick<Draft,'primary_name'|'secondary_name'|'abbreviation'|'primary_colour'|'secondary_colour'|'tertiary_colour'|'accent_colour'>,style:string,brief:string){
  return ['Create ONE original premium, custom-designed professional sports franchise logo, not a mockup, merchandise, jersey or stadium scene.',
- styles[style]??styles['modern-sporting'], 'Follow the supplied logo type and design brief. Use exact franchise wording only where requested; avoid invented words or establishment years.',
+ styles[style]??styles['modern-sporting'], 'Follow the supplied logo type and design brief. Use EXACT spelling for franchise wording only where requested; avoid invented words or establishment years.',
  'Location: '+JSON.stringify(f.primary_name)+'. Mascot: '+JSON.stringify(f.secondary_name)+'. Abbreviation: '+JSON.stringify(f.abbreviation)+'.',
  'Palette: primary '+f.primary_colour+', secondary '+f.secondary_colour+(f.tertiary_colour?', tertiary '+f.tertiary_colour:'')+(f.accent_colour?', accent '+f.accent_colour:'')+'.',
  'Art direction: bespoke character illustration, strong expressive silhouette, polished multi-layer outlines, controlled dimensional shading and highlights, carefully kerned custom athletic wordmark, excellent contrast, original composition. No generic clipart, flat template badge, stock illustration, AI artifacts, illegible lettering, watermarks, unrelated brands or copied existing sports marks.',
@@ -183,7 +183,7 @@ async function generateTrial(env:Env,user:{id:string;aal:string},input:Record<st
  form.append('seed',String(seed));
  const serialized=new Response(form);
  const contentType=serialized.headers.get('content-type');
- assert(!!serialized.body&&!!contentType,'Unable to prepare the AI image request.',503);
+ assert(!!serialized.body&&!!contentType,'Unable to prepare the AI image request.');
  let result:{image?:string};
  try{
   result=await env.AI.run('@cf/black-forest-labs/flux-2-klein-4b',{
