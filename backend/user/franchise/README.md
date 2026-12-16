@@ -17,3 +17,7 @@ No external inference or AI bindings. Browser Canvas renders original procedural
 
 ## Supabase source layout
 Reviewed SQL source files are maintained centrally in `database/supabase/sql/franchise/`. These files are source artifacts only; moving them does not apply migrations or alter a live Supabase project. Apply scripts only through the separately approved database change process and in their documented dependency order.
+
+
+## Franchise management foundation
+The additive management domain foundation is located in `management/`. It defines rank progression, stadium validation and upgrade gates, staff roles/contracts/payroll, facility condition and benefits, asset valuation, and AUD finance calculations. See `management/README.md` and `../../../../docs/architecture/dfm-franchise-management.md`. The source SQL `../../../database/supabase/sql/franchise/franchise_management_foundation.sql` is unapplied and requires a separate database approval. These domain functions are not yet connected to authenticated persistence or dashboard routes; no client-supplied financial or progression values are authoritative.
