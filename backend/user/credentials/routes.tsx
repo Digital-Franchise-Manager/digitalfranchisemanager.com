@@ -18,7 +18,7 @@ import { getFranchise,nextFranchiseStep } from '../franchise/services/franchise_
 import { AuthLayout, useTask, Feedback } from './components/auth_layout';
 import { hasGoogleIdentity, hasEmailIdentity } from './services/profile_service';
 import { getAuthState, signOut, verifiedUser } from './services/session_service';
-import { configured } from './services/supabase_client';
+import { configured } from '../../../database/supabase/client';
 import { paths, go } from './security/auth_guard';
 
 function Account() {

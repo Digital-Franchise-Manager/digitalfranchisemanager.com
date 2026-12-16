@@ -1,4 +1,4 @@
-import { auth } from '../../credentials/services/supabase_client';
+import { auth } from '../../../../database/supabase/client';
 import { requireCompletedProfile } from '../../credentials/services/session_service';
 import type { LogoStyle } from '../security/validation';
 export type LogoCandidate={id:string;image:string;style:LogoStyle;created_at:string};

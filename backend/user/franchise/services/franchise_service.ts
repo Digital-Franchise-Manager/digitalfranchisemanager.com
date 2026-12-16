@@ -3,7 +3,7 @@ import { identityError,coloursError,type FranchiseIdentity,type FranchiseColours
 export type Franchise = Partial<FranchiseIdentity & FranchiseColours> & { user_id:string; security_choice:'skip'|'sms'|null; identity_revision:string; approved_logo_id:string|null; home_ground_selected:boolean; launched_at:string|null };
 export type FranchisePatch = Partial<FranchiseIdentity & FranchiseColours> & { security_choice?:'skip'|'sms' };
 async function request(path:string,body?:unknown) {
-  const { auth }=await import('../../credentials/services/supabase_client');
+  const { auth }=await import('../../../../database/supabase/client');
   const { requireCompletedProfile }=await import('../../credentials/services/session_service');
   const user=await requireCompletedProfile();
   const {data,error}=await auth().getSession();

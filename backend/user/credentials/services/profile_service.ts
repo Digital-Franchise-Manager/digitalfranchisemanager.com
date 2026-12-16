@@ -1,4 +1,4 @@
-import { auth } from './supabase_client';
+import { auth } from '../../../../database/supabase/client';
 import { profileError, profileFromMetadata, type ProfileInput } from '../security/validation';
 
 // Use the existing authenticated SDK session. No service role key or second Auth client.

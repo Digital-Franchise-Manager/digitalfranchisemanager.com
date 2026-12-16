@@ -9,7 +9,7 @@ export function validGroundState(value:unknown):value is HomeGroundState {
  return s.level===1&&Array.isArray(s.options)&&s.options.length===3&&new Set(s.options.map(o=>o.slot)).size===3&&new Set(s.options.map(o=>o.layout)).size===3&&s.options.every(o=>[1,2,3].includes(o.slot)&&[0,1,2].includes(o.layout)&&o.scene&&Number.isInteger(o.scene.buildings)&&o.scene.buildings>=0&&o.scene.buildings<=8&&Number.isInteger(o.scene.trees)&&o.scene.trees>=0&&o.scene.trees<=12&&[o.scene.hills,o.scene.water,o.scene.dry,o.scene.houses].every(v=>typeof v==='boolean'))&&(s.selected_slot===null||s.options.some(o=>o.slot===s.selected_slot))&&(s.selected_slot===null?s.ground_name===null:typeof s.ground_name==='string'&&validGroundName(s.ground_name));
 }
 async function call(name:'dfm_home_ground_state'|'dfm_home_ground_select',body:Record<string,unknown>){
- const {auth}=await import('../../credentials/services/supabase_client');const {requireCompletedProfile}=await import('../../credentials/services/session_service');
+ const {auth}=await import('../../../../database/supabase/client');const {requireCompletedProfile}=await import('../../credentials/services/session_service');
  const user=await requireCompletedProfile();const {data,error}=await auth().getSession();
  if(error||!data.session||data.session.user.id!==user.id)throw new Error('Sign in again to continue.');
  const response=await fetch(new URL('/rest/v1/rpc/'+name,String(import.meta.env.VITE_SUPABASE_URL)),{method:'POST',cache:'no-store',credentials:'omit',headers:{apikey:String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY),Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)});
