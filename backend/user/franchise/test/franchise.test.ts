@@ -14,7 +14,17 @@ test('two different mandatory colours and optional colours',()=>{
 });
 test('only approved logo styles are exposed',()=>assert.deepEqual([...logoStyles],['modern-sporting','traditional-crest','minimalist']));
 
-import { decodePng,renderPng,fingerprints,artworkQuality,packageDimensions,buildPrompt,onRequest } from '../functions/api/logo.ts';
+import { decodePng,renderPng,fingerprints,artworkQuality,packageDimensions,buildPrompt,onRequest,isConfigured } from '../functions/api/logo.ts';
+
+test('preview and production use only the authorised DFM Supabase project',()=>{
+  const shared={DFM_SUPABASE_URL:'https://cohwbhtgqsyofvnhkqby.supabase.co',DFM_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',DFM_SUPABASE_SECRET_KEY:'sb_secret_test'};
+  assert.equal(isConfigured({...shared,DFM_ENVIRONMENT:'preview'}),true);
+  assert.equal(isConfigured({...shared,DFM_ENVIRONMENT:'production'}),true);
+  assert.equal(isConfigured({...shared,DFM_ENVIRONMENT:'preview',DFM_SUPABASE_URL:'https://wrong-project.supabase.co'}),false);
+  assert.equal(isConfigured({...shared,DFM_ENVIRONMENT:'staging'}),false);
+  assert.equal(isConfigured({...shared,DFM_ENVIRONMENT:'preview',DFM_SUPABASE_SECRET_KEY:'invalid'}),false);
+});
+
 test('same-origin logo API rejects anonymous requests and fails closed without bindings',async()=>{
   const denied=await onRequest({request:new Request('https://example.invalid/api/logo',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"generate"}'}),env:{}});
   assert.equal(denied.status,401);
