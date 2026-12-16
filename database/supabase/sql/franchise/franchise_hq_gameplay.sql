@@ -112,6 +112,35 @@ create table public.dfm_franchise_finance_cycles (
   primary key(user_id,week_start)
 );
 
+create table public.dfm_franchise_staff_roles (
+  role_key text primary key,
+  display_name text not null,
+  required_rank smallint not null references public.dfm_franchise_rank_definitions(rank),
+  weekly_salary_minor bigint not null check(weekly_salary_minor>=0),
+  responsibility text not null
+);
+insert into public.dfm_franchise_staff_roles(role_key,display_name,required_rank,weekly_salary_minor,responsibility) values
+ ('head_coach','Head Coach',1,120000,'Weekly fantasy squad planning and coaching reports.'),
+ ('groundskeeper','Groundskeeper',1,80000,'Home-ground, field and stadium maintenance coordination.'),
+ ('assistant_coach','Assistant Coach',2,100000,'Squad analysis and lineup preparation support.'),
+ ('medical_manager','Medical Manager',2,120000,'Injury and availability reporting coordination.'),
+ ('recruitment_manager','Recruitment Manager',3,150000,'Player research, prospect monitoring and recruitment reports.'),
+ ('finance_manager','Finance Manager',3,120000,'Franchise budgets, ledger reporting and expenditure oversight.'),
+ ('commercial_manager','Commercial Manager',3,120000,'Commercial asset performance and revenue reporting.'),
+ ('operations_manager','Operations Manager',4,180000,'Clubhouse, facility and transport operations.'),
+ ('chief_executive','Chief Executive',5,300000,'Executive reporting and strategic franchise oversight.')
+on conflict(role_key) do update set display_name=excluded.display_name,required_rank=excluded.required_rank,weekly_salary_minor=excluded.weekly_salary_minor,responsibility=excluded.responsibility;
+
+create table public.dfm_franchise_staff (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.dfm_franchises(user_id) on delete cascade,
+  role_key text not null references public.dfm_franchise_staff_roles(role_key),
+  status text not null default 'active' check(status in ('active','dismissed')),
+  hired_at timestamptz not null default now(),
+  dismissed_at timestamptz
+);
+create unique index dfm_franchise_staff_one_active_role on public.dfm_franchise_staff(user_id,role_key) where status='active';
+
 alter table public.dfm_franchise_rank_definitions enable row level security;
 alter table public.dfm_franchise_catalog enable row level security;
 alter table public.dfm_franchise_progress enable row level security;
@@ -119,15 +148,20 @@ alter table public.dfm_franchise_experience_events enable row level security;
 alter table public.dfm_franchise_inventory enable row level security;
 alter table public.dfm_franchise_ledger enable row level security;
 alter table public.dfm_franchise_finance_cycles enable row level security;
+alter table public.dfm_franchise_staff_roles enable row level security;
+alter table public.dfm_franchise_staff enable row level security;
 
 revoke all on public.dfm_franchise_rank_definitions,public.dfm_franchise_catalog,public.dfm_franchise_progress,
  public.dfm_franchise_experience_events,public.dfm_franchise_inventory,public.dfm_franchise_ledger,
  public.dfm_franchise_finance_cycles from public,anon,authenticated;
+revoke all on public.dfm_franchise_staff_roles,public.dfm_franchise_staff from public,anon,authenticated;
 grant select on public.dfm_franchise_rank_definitions,public.dfm_franchise_catalog to authenticated;
 grant select on public.dfm_franchise_progress,public.dfm_franchise_inventory,public.dfm_franchise_ledger to authenticated;
 grant all on public.dfm_franchise_rank_definitions,public.dfm_franchise_catalog,public.dfm_franchise_progress,
  public.dfm_franchise_experience_events,public.dfm_franchise_inventory,public.dfm_franchise_ledger,
  public.dfm_franchise_finance_cycles to service_role;
+grant all on public.dfm_franchise_staff_roles,public.dfm_franchise_staff to service_role;
+grant select on public.dfm_franchise_staff_roles,public.dfm_franchise_staff to authenticated;
 
 create policy dfm_franchise_progress_owner_read on public.dfm_franchise_progress
  for select to authenticated using(user_id=(select auth.uid()));
@@ -139,6 +173,10 @@ create policy dfm_franchise_rank_authenticated_read on public.dfm_franchise_rank
  for select to authenticated using(true);
 create policy dfm_franchise_catalog_authenticated_read on public.dfm_franchise_catalog
  for select to authenticated using(true);
+create policy dfm_franchise_staff_roles_authenticated_read on public.dfm_franchise_staff_roles
+ for select to authenticated using(true);
+create policy dfm_franchise_staff_owner_read on public.dfm_franchise_staff
+ for select to authenticated using(user_id=(select auth.uid()));
 
 create function public.dfm_franchise_hq_state() returns jsonb
 language plpgsql security definer set search_path=''
@@ -157,6 +195,8 @@ begin
   'rank_definitions',(select coalesce(jsonb_agg(jsonb_build_object('rank',rank,'name',rank_name,'required_xp',required_xp) order by rank),'[]'::jsonb) from public.dfm_franchise_rank_definitions),
   'catalog',(select coalesce(jsonb_agg(jsonb_build_object('key',item_key,'name',display_name,'kind',item_kind,'category',category,'required_rank',required_rank,'purchase_price_minor',purchase_price_minor,'weekly_income_minor',weekly_income_minor,'weekly_expense_minor',weekly_expense_minor,'construction_days',construction_days,'max_level',max_level,'prerequisites',prerequisites,'description',description) order by required_rank,item_kind,display_name),'[]'::jsonb) from public.dfm_franchise_catalog),
   'holdings',(select coalesce(jsonb_agg(jsonb_build_object('item_key',i.item_key,'level',i.level,'status',i.status,'operational_at',i.operational_at,'purchased_at',i.purchased_at) order by i.purchased_at),'[]'::jsonb) from public.dfm_franchise_inventory i where i.user_id=uid),
+  'staff_roles',(select coalesce(jsonb_agg(jsonb_build_object('role_key',r.role_key,'name',r.display_name,'required_rank',r.required_rank,'weekly_salary_minor',r.weekly_salary_minor,'responsibility',r.responsibility) order by r.required_rank,r.display_name),'[]'::jsonb) from public.dfm_franchise_staff_roles r),
+  'staff',(select coalesce(jsonb_agg(jsonb_build_object('role_key',s.role_key,'name',r.display_name,'status',s.status,'hired_at',s.hired_at,'weekly_salary_minor',r.weekly_salary_minor) order by s.hired_at),'[]'::jsonb) from public.dfm_franchise_staff s join public.dfm_franchise_staff_roles r using(role_key) where s.user_id=uid and s.status='active'),
   'ledger',(select coalesce(jsonb_agg(jsonb_build_object('entry_type',l.entry_type,'amount_minor',l.amount_minor,'description',l.description,'created_at',l.created_at) order by l.created_at desc),'[]'::jsonb) from (select * from public.dfm_franchise_ledger where user_id=uid order by created_at desc limit 20) l),
   'weekly_summary',(select jsonb_build_object('income_minor',coalesce(sum(c.weekly_income_minor*i.level),0),'expense_minor',coalesce(sum(c.weekly_expense_minor*i.level),0),'net_minor',coalesce(sum((c.weekly_income_minor-c.weekly_expense_minor)*i.level),0)) from public.dfm_franchise_inventory i join public.dfm_franchise_catalog c using(item_key) where i.user_id=uid and i.status='operational')
  ) into result;
@@ -225,6 +265,7 @@ begin
   select coalesce(sum(c.weekly_income_minor*i.level),0),coalesce(sum(c.weekly_expense_minor*i.level),0)
    into gross,costs from public.dfm_franchise_inventory i join public.dfm_franchise_catalog c using(item_key)
    where i.user_id=uid and i.status='operational';
+  costs:=costs+(select coalesce(sum(r.weekly_salary_minor),0) from public.dfm_franchise_staff s join public.dfm_franchise_staff_roles r using(role_key) where s.user_id=uid and s.status='active');
   if gross>0 then
    insert into public.dfm_franchise_ledger(user_id,entry_type,amount_minor,description,source_key,source_ref)
    values(uid,'commercial_income',gross,'Weekly commercial asset income','weekly_income',week::text);
@@ -238,6 +279,36 @@ begin
  return public.dfm_franchise_hq_state();
 end;
 $$;
+
+create function public.dfm_franchise_hire_staff(p_role_key text) returns jsonb
+language plpgsql security definer set search_path=''
+as $
+declare uid uuid:=auth.uid(); p public.dfm_franchise_progress; r public.dfm_franchise_staff_roles;
+begin
+ if uid is null or not public.dfm_franchise_access(uid,auth.jwt()->>'aal') then raise exception 'Authentication required' using errcode='42501'; end if;
+ select * into r from public.dfm_franchise_staff_roles where role_key=p_role_key;
+ if not found then raise exception 'Unknown staff role.'; end if;
+ insert into public.dfm_franchise_progress(user_id) values(uid) on conflict(user_id) do nothing;
+ select * into p from public.dfm_franchise_progress where user_id=uid for update;
+ if p.current_rank<r.required_rank then raise exception 'Franchise rank has not unlocked this staff role.' using errcode='23514'; end if;
+ if exists(select 1 from public.dfm_franchise_staff where user_id=uid and role_key=p_role_key and status='active') then raise exception 'This role is already filled.'; end if;
+ insert into public.dfm_franchise_staff(user_id,role_key,status) values(uid,p_role_key,'active');
+ return public.dfm_franchise_hq_state();
+end;
+$;
+
+create function public.dfm_franchise_dismiss_staff(p_role_key text) returns jsonb
+language plpgsql security definer set search_path=''
+as $
+declare uid uuid:=auth.uid();
+begin
+ if uid is null or not public.dfm_franchise_access(uid,auth.jwt()->>'aal') then raise exception 'Authentication required' using errcode='42501'; end if;
+ update public.dfm_franchise_staff set status='dismissed',dismissed_at=now()
+ where user_id=uid and role_key=p_role_key and status='active';
+ if not found then raise exception 'No active staff member found for this role.'; end if;
+ return public.dfm_franchise_hq_state();
+end;
+$;
 
 create function public.dfm_franchise_award_experience(p_user_id uuid,p_event_key text,p_source_ref text,p_experience integer) returns void
 language plpgsql security definer set search_path=''
@@ -264,8 +335,10 @@ $$;
 revoke all on function public.dfm_franchise_hq_state(),public.dfm_franchise_purchase(text),
  public.dfm_franchise_upgrade(text),public.dfm_franchise_settle_weekly_finance(),
  public.dfm_franchise_award_experience(uuid,text,text,integer) from public,anon,authenticated;
+revoke all on function public.dfm_franchise_hire_staff(text),public.dfm_franchise_dismiss_staff(text) from public,anon,authenticated;
 grant execute on function public.dfm_franchise_hq_state(),public.dfm_franchise_purchase(text),
- public.dfm_franchise_upgrade(text),public.dfm_franchise_settle_weekly_finance() to authenticated;
+ public.dfm_franchise_upgrade(text),public.dfm_franchise_settle_weekly_finance(),
+ public.dfm_franchise_hire_staff(text),public.dfm_franchise_dismiss_staff(text) to authenticated;
 grant execute on function public.dfm_franchise_award_experience(uuid,text,text,integer) to service_role;
 
 commit;
