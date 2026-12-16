@@ -1,4 +1,6 @@
 // Same-origin Pages Function. Never forward browser-supplied provider URLs or credentials.
+import { buildSportsFlux2Prompt, type DesignIdentity } from '../../services/logo_design_engine.ts';
+import { normalizeBrief, validBrief, type DesignBrief } from '../../services/design_questionnaire.ts';
 type Env = { DFM_ENVIRONMENT?:string; DFM_LOGO_ENABLED?:string; DFM_SUPABASE_URL?:string; DFM_SUPABASE_PUBLISHABLE_KEY?:string; DFM_SUPABASE_SECRET_KEY?:string; AI?:{run:(model:string,input:Record<string,unknown>)=>Promise<{image?:string}>}; };
 type Image = {width:number;height:number;pixels:Uint8Array<ArrayBuffer>};
 type Draft = {user_id:string;identity_revision:string;primary_name:string;secondary_name:string;abbreviation:string;primary_colour:string;secondary_colour:string;tertiary_colour:string|null;accent_colour:string|null;approved_logo_id:string|null;launched_at:string|null};
@@ -166,17 +168,36 @@ export function buildPrompt(f:Pick<Draft,'primary_name'|'secondary_name'|'abbrev
 async function generateTrial(env:Env,user:{id:string;aal:string},input:Record<string,unknown>){
  if(!trialEnabled(env)||!env.AI)throw new PublicError('AI logo generation is not enabled in this preview environment.',503);
  const f=await draft(env,user.id);
- const style=typeof input.style==='string'&&styles[input.style]?input.style:'modern-sporting';
- const brief=typeof input.brief==='string'?input.brief.slice(0,1200):'';
+ assert(input.brief!==null&&typeof input.brief==='object'&&!Array.isArray(input.brief),'Complete the design questionnaire.');
+ const brief=normalizeBrief(input.brief as DesignBrief);
+ assert(validBrief(brief),'The design questionnaire contains invalid selections.');
  const r=await rpc(env,'dfm_design_reserve',{p_user:user.id,p_aal:user.aal}) as {slot:number};
  assert(Number.isInteger(r.slot)&&r.slot>=1&&r.slot<=3,'Invalid design reservation.');
- const concept=['Signature — distinctive primary silhouette and balanced wordmark','Dynamic — more energetic composition, motion and angled geometry','Heritage — classic sporting proportions, traditional emblem construction'][r.slot-1];
- const prompt=buildPrompt(f,style,brief)+'\\nConcept direction: '+concept+'. Make this composition visibly distinct from the other concepts in this franchise design session.';
+ const prompt=buildSportsFlux2Prompt(f as DesignIdentity,brief,r.slot-1);
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
+ const form=new FormData();
+ form.append('prompt',prompt);
+ form.append('width','1024');
+ form.append('height','1024');
+ form.append('guidance','4.2');
+ form.append('seed',String(seed));
+ const serialized=new Response(form);
+ const contentType=serialized.headers.get('content-type');
+ assert(!!serialized.body&&!!contentType,'Unable to prepare the AI image request.',503);
  let result:{image?:string};
- try{result=await env.AI.run('@cf/black-forest-labs/flux-1-schnell',{prompt,steps:4});}catch{throw new PublicError('The free AI generation service is temporarily unavailable. No paid fallback was attempted.',503);}
- assert(typeof result?.image==='string'&&/^[A-Za-z0-9+/]+={0,2}$/.test(result.image)&&result.image.length<18_000_000,'The AI model returned an invalid image.');
- const binary=atob(result.image.slice(0,32));assert(binary.charCodeAt(0)===0xff&&binary.charCodeAt(1)===0xd8,'The AI model returned an unsupported image format.');
- return json({slot:r.slot,image:'data:image/jpeg;base64,'+result.image});
+ try{
+  result=await env.AI.run('@cf/black-forest-labs/flux-2-klein-4b',{
+   multipart:{body:serialized.body,contentType}
+  });
+ }catch{
+  throw new PublicError('The free AI generation service is temporarily unavailable. No paid fallback was attempted.',503);
+ }
+ assert(typeof result?.image==='string'&&/^[A-Za-z0-9+/]+={0,2}$/.test(result.image)&&result.image.length<18_000_000,'The AI model returned invalid image data.');
+ const bytes=Uint8Array.from(atob(result.image),ch=>ch.charCodeAt(0));
+ const isPng=bytes.length>8&&pngMagic.every((v,i)=>bytes[i]===v);
+ const isJpeg=bytes.length>3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+ assert(isPng||isJpeg,'The AI model returned an unsupported image format.',502);
+ return json({slot:r.slot,mimeType:isPng?'image/png':'image/jpeg',image:'data:'+(isPng?'image/png':'image/jpeg')+';base64,'+result.image});
 }
 export async function onRequest({request,env}:{request:Request;env:Env}){
  try{
