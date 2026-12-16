@@ -5,7 +5,7 @@ export function validateAsset(a:Asset):void{
  assertNonEmpty(a.name,"asset name",120);assertMoney(a.acquisitionCost,"acquisition cost");assertMoney(a.residualValue,"residual value");assertMoney(a.maintenancePerYear,"maintenance");assertNonNegativeInteger(a.usefulLifeYears,"useful life");
  if(a.usefulLifeYears<1)throw new Error("Useful life must be at least one year.");
  if(a.residualValue.amountMinor>a.acquisitionCost.amountMinor)throw new Error("Residual value cannot exceed acquisition cost.");
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(a.acquiredOn))throw new Error("Acquisition date is invalid.");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(a.acquiredOn))throw new Error("Acquisition date is invalid.");
 }
 export function straightLineBookValue(a:Asset,asOf:string):Money{
  validateAsset(a);if(asOf<a.acquiredOn)throw new Error("Valuation date cannot precede acquisition.");
