@@ -69,11 +69,38 @@ test('exactly three distinct starter ground layouts and valid saved selection',(
  assert.equal(validGroundName('  '),false);
 });
 
-import {defaultBrief,validBrief,normalizeBrief,remainingImages,maxImages} from '../services/design_questionnaire.ts';
+import {defaultBrief,validBrief,normalizeBrief,remainingImages,maxImages,logoTypes,letteringTypes,crestShapes} from '../services/design_questionnaire.ts';
 import {designPlans,mascotLayers} from '../services/logo_design_engine.ts';
 import {crestPath,wording} from '../services/logo_compositor.ts';
 import {canApproveFinal} from '../services/logo_quality_controller.ts';
-test('conditional design questionnaire',()=>{const b=defaultBrief('Dolphin jumping out of a wave');assert.equal(validBrief(b),true);assert.equal(validBrief({...b,crest:true}),false);assert.equal(validBrief(normalizeBrief({...b,crest:true})),true);assert.equal(validBrief({...b,mascot:''}),false);assert.equal(validBrief(normalizeBrief({...b,logo_type:'lettermark'})),true);});
+test('seven logo directions and conditional lettermark choices',()=>{
+ const b=defaultBrief('Dolphin jumping out of a wave');
+ assert.deepEqual([...logoTypes],['mascot','mascot-typography','lettermark-numerical','geographical','minimalist','crested','dynamic']);
+ assert.deepEqual([...letteringTypes],['initials','numerical','abbreviation']);
+ assert.equal(validBrief(b),true);
+ assert.equal(validBrief(normalizeBrief({...b,logo_type:'crested'})),true);
+ assert.equal(validBrief(normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'numerical'})),true);
+ assert.equal(validBrief(normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:null})),true);
+ assert.equal(validBrief(normalizeBrief({...b,logo_type:'geographical'})),true);
+ assert.equal(validBrief({...b,mascot:''}),false);
+ assert.equal(validBrief(normalizeBrief({...b,logo_type:'crested',crest_shape:'flat-top'})),true);
+});
+test('crest selector supports requested top profiles and common silhouettes',()=>{
+ assert.ok(crestShapes.includes('flat-top'));assert.ok(crestShapes.includes('round-top'));assert.ok(crestShapes.includes('round-cutout-top-corners'));
+ const f={primary_name:'Biripi',secondary_name:'Dolphins',abbreviation:'BDOL',primary_colour:'#00E5FF',secondary_colour:'#FF007F',tertiary_colour:'#C0C0C0',accent_colour:'#000000'};
+ const b=normalizeBrief({...defaultBrief('Dolphin'),logo_type:'crested',crest_shape:'round-cutout-top-corners'});
+ assert.ok(crestPath(b,0));assert.equal(crestPath(normalizeBrief({...b,logo_type:'mascot'}),0),null);
+ assert.equal(crestPath(b,0),crestPath(b,2));
+});
 test('three maximum and no fourth retry',()=>{assert.equal(maxImages,3);assert.deepEqual([0,1,2,3,4].map(remainingImages),[3,2,1,0,0]);});
-test('three distinct mascot plans and exact wording',()=>{const f={primary_name:'Biripi',secondary_name:'Dolphins',abbreviation:'BDOL',primary_colour:'#00E5FF',secondary_colour:'#FF007F',tertiary_colour:'#C0C0C0',accent_colour:'#000000'};const b={...defaultBrief('Fierce bottlenose dolphin'),extra_wording:'EST.2019'};const plans=designPlans(f,b);assert.equal(new Set(plans.map(p=>p.angle)).size,3);assert.ok(mascotLayers(f,b,0).length>5);assert.throws(()=>designPlans({...f,secondary_name:'Tigers'},{...b,mascot:'Tiger'}));assert.deepEqual(wording(f,b),['Biripi','Dolphins','EST.2019']);assert.equal(crestPath(b,0),null);assert.notEqual(crestPath({...b,crest:true,crest_shape:'automatic'},0),crestPath({...b,crest:true,crest_shape:'automatic'},1));});
+test('logo modes produce appropriate wording and retain mascot planning',()=>{
+ const f={primary_name:'Biripi',secondary_name:'Dolphins',abbreviation:'BDOL',primary_colour:'#00E5FF',secondary_colour:'#FF007F',tertiary_colour:'#C0C0C0',accent_colour:'#000000'};
+ const b={...defaultBrief('Fierce bottlenose dolphin'),extra_wording:'EST.2019'};
+ const plans=designPlans(f,b);assert.equal(new Set(plans.map(p=>p.angle)).size,3);assert.ok(mascotLayers(f,b,0).length>5);
+ assert.throws(()=>designPlans({...f,secondary_name:'Tigers'},{...b,mascot:'Tiger'}));
+ assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'mascot-typography'})),['Biripi','Dolphins','EST.2019']);
+ assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'abbreviation'})),['BDOL','EST.2019']);
+ assert.deepEqual(wording(f,normalizeBrief({...b,logo_type:'lettermark-numerical',lettering_type:'initials'})),['BD','EST.2019']);
+ assert.equal(crestPath(normalizeBrief(b),0),null);
+});
 test('browser previews cannot authorize official branding',()=>{assert.equal(canApproveFinal(false,true),false);assert.equal(canApproveFinal(true,false),false);});
