@@ -1,19 +1,24 @@
 # DFM franchise module
 
-## Franchise onboarding (preview)
+## Franchise onboarding
 Verified email and completed personal profile are required before onboarding. SMS MFA is optional and requires a configured Supabase Phone MFA provider; set VITE_SMS_MFA_ENABLED=true only after that configuration is tested. Existing verified factors are never silently bypassed. No authenticator-app enrollment is offered.
-Franchise identity and colours are saved as owner-restricted drafts. Apply the two new SQL sources in the isolated preview project before testing; apply separately to production only after review. The AI designer supports Modern Sporting, Traditional Crest and Minimalist. The same-origin logo API must enforce authenticated ownership, quota limits, uniqueness and approval before launch. Never put service credentials in VITE_* variables. Until the API is enabled, the designer fails closed and drafts remain resumable. Game management is outside this release.
 
+Franchise identity and colours are saved as owner-restricted drafts. Logo design remains fail-closed until the protected same-origin API and approved bindings are enabled. Never put service credentials in VITE_* variables. Existing onboarding, logo approval and home-ground launch enforcement must remain intact.
 
-## Revised starter onboarding
-After verified email and profile completion, enter franchise identity directly. SMS MFA is settings-only; provider-enrolled factors still require AAL2. Apply ../../../database/supabase/sql/franchise/franchise_security_optional.sql after the original franchise migration; existing identities, palettes and logos are preserved. Apply ../../../database/supabase/sql/franchise/home_ground_selection.sql after the optional-security and logo migrations. Home Ground Selection follows logo approval, uses the persisted profile postcode, and creates exactly three equally equipped Level 1 — Grassroot Start-up Club layouts. The owner selects one, supplies a ground name and reviews the full franchise. Server-side launch enforcement requires a current saved choice; identity or logo changes invalidate that selection. Existing launched franchises are not retroactively changed.
-The initial visual implementation is a deterministic illustrated SVG ground preview, not AI photorealistic artwork. The private postcode map is a curated preview subset (not a complete official ABS classification). DFM labels are private and optional secondary environments allow only two categories. Only scene attributes are returned. Populate and validate comprehensive Australian geographical coverage before production; unknown postcodes fail closed and never default to a fabricated region. Source methodology: ABS ASGS Postal Areas and geographic correspondences, https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/ ; NSW region/postcode reference https://www.nsw.gov.au/education-and-training/resources/smart-and-skilled-regions ; Australia Post postcode finder https://auspost.com.au/postcode . No new paid services or progression levels beyond the starter ground are enabled.
+## Franchise HQ gameplay
+The launched franchise enters Franchise HQ with three precincts:
+- Football Field: Classic Mode, Draft Mode and field/stadium development.
+- Clubhouse: finance, staff, facilities and commercial assets.
+- Carpark: parking upgrades and team/fan transport.
 
-Strict $0 policy: no paid AI Gateway or subscriptions. Free-model trial and official branding approval are separate.
+The full product model, ranks, facility roles, commercial income model, separation of competition engines and security boundaries are documented in ../../docs/architecture/dfm-franchise-gameplay.md.
 
-## Internal DFM design engine
-No external inference or AI bindings. Browser Canvas renders original procedural dolphin artwork and text-only marks. Unsupported mascot subjects fail before reservation. Three server-reserved slots and explicit restart remain enforced. This is a limited procedural prototype, not a trained AI model. Private persistent artwork and trusted final approval are not yet implemented. Existing shared daily reservation cap remains pending review. Preview only; no production deployment.
-
+The first gameplay foundation adds a shared franchise rank/XP model, a single inventory for stadium infrastructure, facilities, commercial assets and transport, AUD integer-cent accounting, rank/prerequisite-gated purchases and upgrades, construction states, a financial ledger and idempotent weekly finance settlement. Facilities have identical roles and benefits in Classic and Draft. Facilities never change real NRL player performance or fantasy scoring. Commercial assets produce income and operating expenses; they do not provide competition advantages.
 
 ## Supabase source layout
-Reviewed SQL source files are maintained centrally in `database/supabase/sql/franchise/`. These files are source artifacts only; moving them does not apply migrations or alter a live Supabase project. Apply scripts only through the separately approved database change process and in their documented dependency order.
+The new source migration is database/supabase/sql/franchise/franchise_hq_gameplay.sql. It is source only and has not been applied to either hosted Supabase project. Apply to the isolated preview project first only after separate explicit approval, run security/performance checks and verify owner isolation before considering production. Existing franchise records are preserved; progress rows are inserted only when absent.
+
+The initial balancing defaults include $100,000.00 AUD starting funds, purchase prices, weekly asset income, operating expenses and construction durations. These values must be reviewed during game balancing. No new paid services, domains or subscriptions are required.
+
+## Delivery boundaries
+The first release establishes the Franchise HQ management foundation and navigation. Classic and Draft competition engines, staff contracts/payroll, live NRL data feeds, automated competition-event XP awarding, 3D stadium construction and scheduled finance operations remain separate integration stages. The current UI clearly identifies competition and staff functions that are not yet connected; it does not fabricate fixtures, scoring or staff records.
