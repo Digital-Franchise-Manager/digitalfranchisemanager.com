@@ -108,11 +108,13 @@ export async function renderPng(image:Image,width:number,height:number,icon=fals
  return join([pngMagic,chunk('IHDR',header),chunk('IDAT',compressed),chunk('IEND',new Uint8Array())]);
 }
 function base64(bytes:Uint8Array){let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s);}
-function configured(env:Env){
- const ref=env.DFM_ENVIRONMENT==='preview'?'fsjjvrzcpryfvohmrngr':env.DFM_ENVIRONMENT==='production'?'cohwbhtgqsyofvnhkqby':'';
- return !!ref&&env.DFM_SUPABASE_URL==='https://'+ref+'.supabase.co'&&!!env.DFM_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')&&!!env.DFM_SUPABASE_SECRET_KEY?.startsWith('sb_secret_');
+export function isConfigured(env:Env){
+ // Preview and Production intentionally use the one authorised DFM Supabase project.
+ // Keep the project allowlist fixed; never accept an arbitrary URL from environment input.
+ const expectedUrl='https://cohwbhtgqsyofvnhkqby.supabase.co';
+ return (env.DFM_ENVIRONMENT==='preview'||env.DFM_ENVIRONMENT==='production')&&env.DFM_SUPABASE_URL===expectedUrl&&!!env.DFM_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')&&!!env.DFM_SUPABASE_SECRET_KEY?.startsWith('sb_secret_');
 }
-function trialEnabled(env:Env){return configured(env)&&env.DFM_ENVIRONMENT==='preview'&&env.DFM_LOGO_ENABLED==='true'&&!!env.AI;}
+function trialEnabled(env:Env){return isConfigured(env)&&env.DFM_ENVIRONMENT==='preview'&&env.DFM_LOGO_ENABLED==='true'&&!!env.AI;}
 function headers(env:Env){return {apikey:env.DFM_SUPABASE_SECRET_KEY!,Authorization:'Bearer '+env.DFM_SUPABASE_SECRET_KEY!};}
 async function service(env:Env,path:string,method='GET',body?:unknown){
  const r=await fetch(env.DFM_SUPABASE_URL+path,{method,headers:{...headers(env),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{}),redirect:'error'});
@@ -208,7 +210,7 @@ export async function onRequest({request,env}:{request:Request;env:Env}){
   const input=JSON.parse(new TextDecoder().decode(await readBounded(request.body,4096))) as Record<string,unknown>;
   if(!input||typeof input!=='object'||Array.isArray(input))return json({error:'Invalid request.'},400);
   // AI inference is server-side only. The browser never receives the Workers AI binding or provider credentials.
-  if(!configured(env)){if(input.action==='list')return json({available:false,trialAvailable:false,remaining:0,candidates:[]});return json({error:'Logo service has not been configured.'},503);}
+  if(!isConfigured(env)){if(input.action==='list')return json({available:false,trialAvailable:false,remaining:0,candidates:[]});return json({error:'Logo service has not been configured.'},503);}
   const user=await owner(env,request);
   if(input.action==='list')return json(await list(env,user.id));
   if(input.action==='trial')return await generateTrial(env,user,input);
