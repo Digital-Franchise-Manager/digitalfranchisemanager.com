@@ -13,7 +13,7 @@ import { FranchiseColoursPage } from '../franchise/pages/franchise_colours';
 import { FranchiseLogoDesigner } from '../franchise/pages/franchise_logo_designer';
 import { HomeGroundSelection } from '../franchise/pages/home_ground_selection';
 import { FranchiseReview } from '../franchise/pages/franchise_review';
-import { FranchiseDashboard } from '../franchise/pages/franchise_dashboard';
+import { FranchiseHQ } from '../franchise/pages/franchise_hq';
 import { getFranchise,nextFranchiseStep } from '../franchise/services/franchise_service';
 import { AuthLayout, useTask, Feedback } from './components/auth_layout';
 import { hasGoogleIdentity, hasEmailIdentity } from './services/profile_service';
@@ -49,7 +49,8 @@ function Account() {
 }
 export function App() {
   if (!configured) return <AuthLayout title="Configuration required" subtitle="DFM authentication is not configured. Please contact the administrator." />;
-  switch (window.location.pathname.replace(/\/$/, '') || '/') {
+  const path=window.location.pathname.replace(/\/$/,'')||'/';
+  switch (path) {
     case '/': case paths.login: return <Login />;
     case paths.register: return <SignUp />;
     case paths.recovery: return <ForgotPassword />;
@@ -65,7 +66,7 @@ export function App() {
     case paths.logo: return <FranchiseLogoDesigner />;
     case paths.homeGround: return <HomeGroundSelection />;
     case paths.review: return <FranchiseReview />;
-    case paths.dashboard: return <FranchiseDashboard />;
+    case paths.dashboard: case paths.field: case paths.classic: case paths.draft: case paths.clubhouse: case paths.carpark: return <FranchiseHQ />;
     default: return <AuthLayout title="Page not found"><a className="action" href={paths.login}>Return to login</a></AuthLayout>;
   }
 }
