@@ -105,6 +105,28 @@ create table public.dfm_franchise_ledger (
   unique(user_id,source_key,source_ref)
 );
 
+create function public.dfm_franchise_opening_balance() returns trigger
+language plpgsql security definer set search_path=''
+as $
+begin
+ if new.balance_minor>0 then
+  insert into public.dfm_franchise_ledger(user_id,entry_type,amount_minor,description,source_key,source_ref)
+  values(new.user_id,'starting_balance',new.balance_minor,'Opening franchise balance','opening_balance','initial')
+  on conflict(user_id,source_key,source_ref) do nothing;
+ end if;
+ return new;
+end;
+$;
+revoke all on function public.dfm_franchise_opening_balance() from public,anon,authenticated;
+create trigger dfm_franchise_opening_balance_after_insert
+ after insert on public.dfm_franchise_progress
+ for each row execute function public.dfm_franchise_opening_balance();
+
+insert into public.dfm_franchise_ledger(user_id,entry_type,amount_minor,description,source_key,source_ref)
+select user_id,'starting_balance',balance_minor,'Opening franchise balance','opening_balance','initial'
+from public.dfm_franchise_progress where balance_minor>0
+on conflict(user_id,source_key,source_ref) do nothing;
+
 create table public.dfm_franchise_finance_cycles (
   user_id uuid not null references public.dfm_franchises(user_id) on delete cascade,
   week_start date not null,
