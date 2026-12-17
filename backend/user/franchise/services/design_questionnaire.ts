@@ -22,7 +22,20 @@ export const defaultBrief=(mascot=''):DesignBrief=>({logo_type:'mascot-typograph
 export function normalizeBrief(b:DesignBrief):DesignBrief{
  const crest=b.logo_type==='crested';
  const lettering=b.logo_type==='lettermark-numerical';
- return {...b,crest,crest_shape:crest?(b.crest_shape??'classic-shield'):null,lettering_type:lettering?(b.lettering_type??'initials'):null,mascot:usesMascot(b.logo_type)?b.mascot.trim():'',personality:usesMascot(b.logo_type)?b.personality:'AI Choice',typography:usesText(b.logo_type)?b.typography:'AI Choice',extra_wording:usesText(b.logo_type)?b.extra_wording.trim():'',direction:b.direction.trim()};
+ // Build a fresh, fixed-shape object instead of spreading form state. This guarantees
+ // the RPC receives only the ten keys accepted by dfm_valid_design_brief().
+ return {
+  logo_type:b.logo_type,
+  lettering_type:lettering?(b.lettering_type??'initials'):null,
+  crest,
+  crest_shape:crest?(b.crest_shape??'classic-shield'):null,
+  mascot:usesMascot(b.logo_type)?b.mascot.trim():'',
+  personality:usesMascot(b.logo_type)?b.personality:'AI Choice',
+  detail:b.detail,
+  typography:usesText(b.logo_type)?b.typography:'AI Choice',
+  extra_wording:usesText(b.logo_type)?b.extra_wording.trim():'',
+  direction:b.direction.trim()
+ };
 }
 export function validBrief(value:unknown):value is DesignBrief{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;

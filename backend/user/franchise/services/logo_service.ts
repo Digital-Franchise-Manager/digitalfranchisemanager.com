@@ -21,8 +21,15 @@ async function designCall<T>(fn:string,body:Record<string,unknown>):Promise<T>{
  const user=await requireCompletedProfile();const {data,error}=await auth().getSession();
  if(error||!data.session||data.session.user.id!==user.id)throw new Error('Sign in again to continue.');
  const r=await fetch(new URL('/rest/v1/rpc/'+fn,String(import.meta.env.VITE_SUPABASE_URL)),{method:'POST',cache:'no-store',credentials:'omit',headers:{apikey:String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY),Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)});
- if(!r.ok)throw new Error('Unable to save or restart your design.');
- return r.json() as Promise<T>;
+ const result:unknown=await r.json().catch(()=>null);
+ if(!r.ok){
+  // Keep database diagnostics useful without exposing raw SQL, request data or credentials.
+  const serverMessage=result&&typeof result==='object'&&'message' in result&&typeof result.message==='string'?result.message:'';
+  if(serverMessage==='Invalid design brief')throw new Error('The design brief was rejected by server validation. Reload the designer and submit the saved brief again.');
+  if(serverMessage==='Design is locked for this generation cycle')throw new Error('This design is locked because a generation has already been used. Restart the design cycle to change it.');
+  throw new Error('Unable to save or restart your design. Please try again.');
+ }
+ return result as T;
 }
 function checked(s:DesignState){if(!Number.isInteger(s.used)||s.used<0||s.used>3||(s.brief!==null&&!validBrief(s.brief)))throw new Error('Invalid design session.');return s;}
 export const designState=async()=>checked(await designCall<DesignState>('dfm_design_state',{}));
